@@ -1,0 +1,225 @@
+{
+  "schema": "brickyard.tested-recipes.v1",
+  "recipes": [
+    {
+      "id": "fossil-press",
+      "title": "Sound Fossils / Fossil Press",
+      "summary": "Turn recording intervals into a 3D-printable relief and replay the exposed sample.",
+      "status": "bench-tested-draft",
+      "verified_on": "2026-12-04",
+      "commit": "90d2ae5caec021c69b34f525af9e41dc2e018cc9",
+      "inputs": [
+        "wav",
+        "synthetic-audio"
+      ],
+      "outputs": [
+        "stl",
+        "svg"
+      ],
+      "capabilities": [
+        "audio feature extraction",
+        "browser-local recording",
+        "3d printing",
+        "solid relief"
+      ],
+      "runtimes": [
+        "browser",
+        "node"
+      ],
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md",
+      "components": [
+        {
+          "name": "Meyda",
+          "version": "5.6.3",
+          "license": "MIT",
+          "role": "Extract RMS and spectral centroid.",
+          "source": "https://github.com/meyda/meyda/releases/tag/v5.6.3"
+        },
+        {
+          "name": "FastNoiseLite",
+          "version": "1.1.1",
+          "license": "MIT",
+          "role": "Create coherent ridge variation.",
+          "source": "https://github.com/Auburn/FastNoiseLite/blob/v1.1.1/LICENSE"
+        },
+        {
+          "name": "@jscad/modeling",
+          "version": "2.13.0",
+          "license": "MIT",
+          "role": "Represent the closed relief from its height grid.",
+          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/modeling"
+        },
+        {
+          "name": "@jscad/stl-serializer",
+          "version": "2.1.23",
+          "license": "MIT",
+          "role": "Write binary STL.",
+          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/io/stl-serializer"
+        }
+      ],
+      "evidence": [
+        {
+          "type": "unit",
+          "result": "Checked manifoldness, connectedness and outward faces in the tested meshes.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/relief.test.mjs"
+        },
+        {
+          "type": "browser-engine",
+          "result": "Chromium and Linux WebKit handled the test WAV, replay offsets and actual STL downloads at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md"
+        },
+        {
+          "type": "independent-tool",
+          "result": "CuraEngine completed all 35 layers of the demo STL with a generic profile.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md"
+        }
+      ],
+      "limitations": [
+        "No physical print or real iPhone test.",
+        "The CLI only accepts 16-bit PCM WAV; the browser supports its own codec set.",
+        "The SVG preview is a CLI output. Slicer verification is not printer-specific."
+      ],
+      "output_runtimes": {
+        "stl": [
+          "browser",
+          "node"
+        ],
+        "svg": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "ghost-margin",
+      "title": "Ghost Margin",
+      "summary": "Inspect PNG metadata packet types and rebuild a separate copy with equal decoded scanlines.",
+      "status": "bench-tested-draft",
+      "verified_on": "2026-12-04",
+      "commit": "d118d3fcb914d9b69c7d237c9396447a9a0a1826",
+      "inputs": [
+        "png"
+      ],
+      "outputs": [
+        "png",
+        "json-proof"
+      ],
+      "capabilities": [
+        "image metadata",
+        "local digital forensics",
+        "pixel equivalence",
+        "sha256"
+      ],
+      "runtimes": [
+        "browser"
+      ],
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/README.md",
+      "components": [
+        {
+          "name": "fflate",
+          "version": "0.8.2",
+          "license": "MIT",
+          "role": "Compress preserved filtered scanlines into a new zlib stream.",
+          "source": "https://github.com/101arrowz/fflate/tree/d3243651cb142e3e04f3e4bc037b9e985878f444"
+        },
+        {
+          "name": "@noble/hashes",
+          "version": "2.0.1",
+          "license": "MIT",
+          "role": "Fingerprint both files and their common filtered scanlines.",
+          "source": "https://github.com/paulmillr/noble-hashes/tree/d30e0707258f4cf0d4fb5dd6062436f8c1e997eb"
+        }
+      ],
+      "evidence": [
+        {
+          "type": "unit",
+          "result": "Verified hashes using Node crypto and decoded scanlines using Node zlib.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/png.test.mjs"
+        },
+        {
+          "type": "browser-engine",
+          "result": "Chromium validated uploads, rejection, reset and both downloads at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/checks/chromium.cjs"
+        },
+        {
+          "type": "independent-tool",
+          "result": "Pillow compared 589 RGBA pixels from actual browser output and confirmed the sample text was absent.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/README.md"
+        }
+      ],
+      "limitations": [
+        "Static non-interlaced 8-bit RGB/RGBA PNG only, under 6 MB and no more than 4 megapixels.",
+        "Color appearance can shift without its profile.",
+        "It does not remove visible content, information encoded in pixels, or establish provenance."
+      ],
+      "output_runtimes": {
+        "png": [
+          "browser"
+        ],
+        "json-proof": [
+          "browser"
+        ]
+      }
+    },
+    {
+      "id": "parallax-type",
+      "title": "Parallax Type",
+      "summary": "Carve two words into one digital block sculpture with exact perpendicular projections.",
+      "status": "bench-tested-draft",
+      "verified_on": "2026-12-04",
+      "commit": "4440261a041e1e9a11b524cad2309f7064e53c87",
+      "inputs": [
+        "ascii-text"
+      ],
+      "outputs": [
+        "svg"
+      ],
+      "capabilities": [
+        "typography",
+        "digital sculpture",
+        "orthographic projection",
+        "pixel art"
+      ],
+      "runtimes": [
+        "browser"
+      ],
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/README.md",
+      "components": [
+        {
+          "name": "OpenType.js",
+          "version": "1.3.4",
+          "license": "MIT",
+          "role": "Convert glyph outlines into paths for binary mask generation.",
+          "source": "https://github.com/opentypejs/opentype.js/tree/10563b50d0dcd25cd78f6ea16287b810dd9f7523"
+        },
+        {
+          "name": "Silkscreen Regular",
+          "version": "48cdb7d5f6c18e0e14b3c325c942f57afcb370bb",
+          "license": "OFL-1.1",
+          "role": "Provide the exact pinned pixel font geometry.",
+          "source": "https://github.com/googlefonts/silkscreen/blob/48cdb7d5f6c18e0e14b3c325c942f57afcb370bb/OFL.txt"
+        }
+      ],
+      "evidence": [
+        {
+          "type": "unit",
+          "result": "Both input masks recovered from each of 80 generated pairs.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/type.test.mjs"
+        },
+        {
+          "type": "browser-engine",
+          "result": "Chromium checked 5,296 Canvas cells per viewport against projected masks at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/checks/chromium.cjs"
+        }
+      ],
+      "limitations": [
+        "Inputs limited to 1–6 ASCII letters A–Z.",
+        "No physical sculpture, STL output, or real-device Safari test."
+      ],
+      "output_runtimes": {
+        "svg": [
+          "browser"
+        ]
+      }
+    }
+  ]
+}

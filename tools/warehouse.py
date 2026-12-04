@@ -1,6 +1,10 @@
 """Read-only local/CI interface for coding agents. Outputs JSON, never executes external content."""
 import argparse,json,re
 from pathlib import Path
+if __package__:
+    from . import recipes
+else:
+    import recipes
 ROOT=Path(__file__).resolve().parents[1]
 def load():
     return json.loads((ROOT/"docs/warehouse.json").read_text())
@@ -28,7 +32,19 @@ def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True)
     s=sub.add_parser("search");s.add_argument("query",nargs="?",default="");s.add_argument("--tag");s.add_argument("--license");s.add_argument("--limit",type=int,default=20)
     b=sub.add_parser("brief");b.add_argument("--goal",required=True);b.add_argument("repos",nargs="+")
-    sub.add_parser("stats");a=p.parse_args();rows=load()
+    sub.add_parser("stats")
+    r=sub.add_parser("recipes",help="List bench-tested recipes, separately from candidate discovery")
+    r.add_argument("query",nargs="?",default="")
+    r.add_argument("--output")
+    r.add_argument("--runtime")
+    r.add_argument("--allow-license",action="append",default=[])
+    a=p.parse_args()
+    if a.command=="recipes":
+        try: out=recipes.query(a.query,a.output,a.runtime,a.allow_license)
+        except (ValueError,OSError) as e: p.error(str(e))
+        print(json.dumps(out,ensure_ascii=False,indent=2))
+        return
+    rows=load()
     if a.command=="search": out=search(rows,a.query,a.tag,a.license,a.limit)
     elif a.command=="brief":
         try: out=brief(rows,a.repos,a.goal)
