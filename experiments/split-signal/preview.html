@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split Signal · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;color:#e9f0eb;background:#121d24;--edge:#445b66;--muted:#bbcfd0;--mint:#94e5c9;--heat:#ffc58c;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:930px;padding:clamp(16px,4vw,40px);margin:auto}
+h1{font:700 clamp(3.2rem,10vw,6.5rem)/.95 Georgia,serif;letter-spacing:-.05em;margin:.13em 0}
+.strap,output{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.1em;color:var(--mint)}
+p{margin:.5rem 0 1rem}p.lead,p.note{color:var(--muted);max-width:59ch}.note{font-size:.93rem}
+.modes,.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+button{min-height:44px;padding:.42rem .7rem;border:1px solid #5f7b85;border-radius:5px;color:#edf5f4;background:#223742;font:inherit;cursor:pointer}
+button.primary{background:var(--heat);color:#321c13;border-color:var(--heat);font-weight:750}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+:focus-visible{outline:3px solid var(--heat);outline-offset:2px}
+ol{list-style:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:0;gap:.4rem;margin:.8rem 0 1rem}
+li{min-height:72px;background:#1b2d38;border:1px solid var(--edge);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:14px/1.4 ui-monospace,monospace}
+li small{color:var(--muted);font-size:.75rem}li.disputed{border:1px dashed var(--heat);color:var(--heat);background:#392e2c}li.now{outline:2px solid var(--mint);outline-offset:1px}
+#mode-label{min-height:24px}
+@media(max-width:570px){ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD / OFFLINE MUSIC EXPERIMENT</p><h1>Split Signal</h1>
+<p class="lead">Two collaborators edit a melody apart. When their changes disagree, hear the usual merge, or let both notes survive as a duet.</p>
+<div class="modes" aria-label="Listening mode">
+<button type="button" data-mode="base">Original</button>
+<button type="button" data-mode="left">Left edit</button>
+<button type="button" data-mode="right">Right edit</button>
+<button type="button" data-mode="winner">One note wins</button>
+<button type="button" data-mode="duet">Both notes survive</button>
+</div>
+<p id="mode-label" role="status"></p>
+<ol id="grid" aria-label="16-note timeline"></ol>
+<div class="actions"><button id="play" type="button" class="primary">Play score</button><button id="stop" type="button">Stop</button><button id="save" type="button">Download this MIDI</button></div>
+<p class="note">Dashed cells are disagreements. The offline builder reads Automerge’s actual conflict values; the duet is a listening choice, not a change to the underlying merge. Open each arrangement in a MIDI-capable music app to change instruments and continue editing.</p>
+<p class="note">No account, network connection, imported audio, or live collaboration. This page plays a prebuilt experiment or a local CLI-generated score.</p>
+</main><!-- SCORE -->
+<script>
+const el=id=>document.getElementById(id), {score,states,midi}=DATA;
+const modes={base:'Original phrase.',left:'First offline edit.',right:'Second offline edit.',
+ winner:'Conventional merge: one value is read at each step.',duet:'Duet: play both pitches where the offline edits disagree.'};
+const note=pitch=>pitch?['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][pitch%12]+(Math.floor(pitch/12)-1):'rest';
+let selected='duet', context,generation=0,voices=[],frame=0;
+function stop(){
+  generation++;
+  if(frame)cancelAnimationFrame(frame);frame=0;
+  for(const osc of voices){try{osc.stop();}catch{}}
+  voices=[];
+  el('grid').querySelectorAll('.now').forEach(e=>e.classList.remove('now'));
+}
+function draw(){
+  const rows=selected==='winner'||selected==='duet'?score.union:score[selected];
+  el('grid').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li'),n=document.createElement('small'),label=document.createElement('span');
+    n.textContent=(row.slot+1).toString().padStart(2,'0');
+    label.textContent=(selected==='duet'?row.choices:[row.pitch]).map(note).join(' + ');
+    if(row.disputed){li.className='disputed';li.setAttribute('aria-label',`Step ${row.slot+1}: disagreement, ${label.textContent}`);}
+    li.append(n,label);return li;
+  }));
+  el('mode-label').textContent=modes[selected]+(selected==='duet'||selected==='winner'?` ${score.conflicts.length} disputed steps.`:'');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===selected)));
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{stop();selected=b.dataset.mode;draw();};
+el('play').onclick=async()=>{
+  stop();const ticket=generation;
+  try{
+    context??=new AudioContext();
+    await context.resume();
+    if(ticket!==generation)return;
+    const start=context.currentTime+.06, step=30/score.bpm;
+    for(const e of states[selected]){
+      const t=start+e.slot*step, end=t+step*.8125;
+      const voice=context.createOscillator(),env=context.createGain();
+      voice.type=e.channel===1?'triangle':'sine';voice.frequency.value=440*2**((e.pitch-69)/12);
+      env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(e.disputed ? .11 : .15,t+.018);
+      env.gain.exponentialRampToValueAtTime(.0001,end);
+      voice.connect(env).connect(context.destination);voice.start(t);voice.stop(end+.005);
+      voice.onended=()=>{voice.disconnect();env.disconnect();};voices.push(voice);
+    }
+    const tick=()=>{
+      const i=Math.floor((context.currentTime-start)/step);
+      [...el('grid').children].forEach((node,n)=>node.classList.toggle('now',i===n));
+      frame=i<score.steps?requestAnimationFrame(tick):0;
+    };
+    frame=requestAnimationFrame(tick);
+  }catch{el('mode-label').textContent='This browser could not start local audio.';}
+};
+el('stop').onclick=stop;
+el('save').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(midi[selected]),c=>c.charCodeAt(0))],{type:'audio/midi'}));
+  const a=document.createElement('a');a.href=url;a.download=`split-signal-${selected}.mid`;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+draw();
+</script></body></html>
