@@ -17,7 +17,7 @@ const {chromium}=tool('playwright-core'),portable=process.env.FOLD_PORTABLE==='1
    await page.goto(pathToFileURL(resolve(dir,'fold-frequency.html')).href);
    if(width===1280)await page.screenshot({path:join(dir,'Fold-Frequency.png'),fullPage:true});
    const act=selector=>width===320?page.locator(selector).tap():page.locator(selector).press('Enter');
-   for(let level=0;level<proof.levels.length;level++){
+   for(let level=0;level<3;level++){
     await page.locator('#level').selectOption({value:String(level)});
     for(let m=0;m<16;m++){
      await act('#reset');
@@ -34,13 +34,39 @@ const {chromium}=tool('playwright-core'),portable=process.env.FOLD_PORTABLE==='1
      }
     }
    }
+   const live=proof.levels.at(-1);
+   await page.locator('#level').selectOption({value:'3'});
+   const readMask=async()=>await page.locator('#buttons button').evaluateAll(b=>b.reduce((m,x,i)=>m+(x.getAttribute('aria-pressed')==='true'?(1<<i):0),0));
+   assert.equal(await readMask(),live.start);
+   assert.match(await page.locator('#rule').textContent(),/Folds used: 0. Best possible: 4/);
+   if(width===1280)await page.screenshot({path:join(dir,'Fold-Frequency-Live.png'),fullPage:true});
+   for(const [bit,reason] of [[0,/cross the signals/],[3,/disconnect Amber/]]){
+    await act('#fold-'+bit);
+    assert.equal(await page.locator('#status').getAttribute('data-state'),'blocked');
+    assert.match(await page.locator('#status').textContent(),reason);
+    assert.equal(await readMask(),live.start);
+    assert.ok(await page.locator('#undo').isDisabled());
+   }
+   for(let i=1;i<live.witness.length;i++){
+    const bit=Math.log2(live.witness[i-1]^live.witness[i]);
+    await act('#fold-'+bit);
+    assert.equal(await readMask(),live.witness[i]);
+    assert.match(await page.locator('#amber').textContent(),/→ a/);
+   }
+   assert.equal(await page.locator('#status').getAttribute('data-state'),'won');
+   assert.match(await page.locator('#rule').textContent(),/Folds used: 4/);
+   await act('#undo');
+   assert.equal(await readMask(),live.witness.at(-2));
+   await act('#reset');
+   assert.equal(await readMask(),live.start);
+   assert.ok(await page.locator('#undo').isDisabled());
    const pending=page.waitForEvent('download');await act('#save');
    const download=await pending;
    assert.equal(download.suggestedFilename(),'fold-frequency.fold');
    assert.deepEqual(JSON.parse(await readFile(await download.path(),'utf8')),proof.crease);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(error,[]);assert.deepEqual(net,[]);
-   console.log(`PASS ${width}px: all 48 states, undo, FOLD download, no network`);
+   console.log(`PASS ${width}px: all 48 base states, constrained route, undo, FOLD download, no network`);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

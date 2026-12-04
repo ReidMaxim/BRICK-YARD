@@ -70,3 +70,27 @@ def crease_pattern():
             "vertices_coords":vertices,"edges_vertices":[[i,(i+1)%8] for i in range(8)]+folds,
             "edges_assignment":["B"]*8+["V"]*4,
             "faces_vertices":[[0,1,7],[1,2,3],[3,4,5],[5,6,7],[1,3,5,7]]}
+
+
+def live_puzzle():
+    """Keep a routed message alive; optimize the path, not just the ending."""
+    contacts=[(("A","S"),("S","B")),
+              (("b","R"),("A","S")),
+              (("R","S"),("a","A")),
+              (("A","a"),("A","R"))]
+    states=[state(contacts,mask) for mask in range(16)]
+    start=2
+    safe={i for i,r in enumerate(states) if r["paths"][0] and not r["short"]}
+    route=nx.Graph()
+    route.add_nodes_from(sorted(safe))
+    route.add_edges_from((a,a^(1<<i)) for a in sorted(safe) for i in range(4) if a^(1<<i) in safe)
+    wins=[i for i,r in enumerate(states) if r["won"]]
+    if len(wins)!=1 or start not in safe or start==wins[0]:
+        raise ValueError("Live challenge must start safely with one undelivered message")
+    goal=wins[0]
+    direct=(start^goal).bit_count()
+    witness=nx.shortest_path(route,start,goal)
+    if len(witness)-1!=direct+2:
+        raise ValueError("Live challenge must require a temporary detour")
+    return {"label":"Live relay (challenge)","start":start,"mode":"live","contacts":contacts,
+            "states":states,"optimal":len(witness)-1,"witness":witness,"direct":direct}

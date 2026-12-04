@@ -8,11 +8,11 @@ p{margin:.45rem 0 .85rem}.strap{letter-spacing:.12em;color:var(--mint);font:700 
 .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem}
 figure{margin:0}.card{border:1px solid #57726c;border-radius:.5rem;background:#1f302e;padding:.8rem;min-width:0}
 svg{width:100%;display:block;height:auto}figcaption,.note{color:var(--muted);font-size:.86rem}
-button,select{font:inherit;min-height:44px;padding:.4rem .7rem;border:1px solid #77958a;border-radius:.35rem;color:#f4efdf;background:#293d37;cursor:pointer}
+button,select{max-width:100%;font:inherit;min-height:44px;padding:.4rem .7rem;border:1px solid #77958a;border-radius:.35rem;color:#f4efdf;background:#293d37;cursor:pointer}
 button[aria-pressed=true]{background:var(--mint);color:#18352c;border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--orange);outline-offset:2px}.controls,.actions{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
 .actions{margin-top:.8rem}.actions #save{grid-column:1/-1}
-#status{min-height:3.3rem;color:var(--mint);font-weight:650}ul{list-style:none;padding:0}
+#status{min-height:3.3rem;color:var(--mint);font-weight:650}#status[data-state=blocked]{color:var(--orange)}ul{list-style:none;padding:0}
 li{margin:.45rem 0;padding:.3rem .45rem;border-left:3px solid #788f84;background:#192824}.routes li:first-child{border-color:var(--orange)}.routes li:last-child{border-color:#91d7e8}
 .fold{fill:#70877b33;stroke:#58796b;stroke-width:1.9}.fold.active{fill:#a5dac68f;stroke:#e9faed}
 .crease{stroke:#637d72;stroke-dasharray:4 5;stroke-width:1.5}.title{fill:#20362b;font:700 15px ui-monospace,monospace}
@@ -32,10 +32,11 @@ li{margin:.45rem 0;padding:.3rem .45rem;border-left:3px solid #788f84;background
 </figure>
 <section class="card" aria-label="Switchboard controls">
 <label for="level">Puzzle </label><select id="level"></select>
+<p id="rule" class="note"></p>
 <p id="status" role="status"></p>
 <div class="controls" id="buttons"></div>
 <ul class="routes" aria-label="Dispatch routes"><li id="amber"></li><li id="blue"></li></ul>
-<div class="actions"><button id="undo" type="button">Undo fold</button><button id="reset" type="button">Flatten sheet</button><button id="save" type="button">Save crease pattern (.fold)</button></div>
+<div class="actions"><button id="undo" type="button">Undo fold</button><button id="reset" type="button">Restart puzzle</button><button id="save" type="button">Save crease pattern (.fold)</button></div>
 <p class="note">A→a and B→b must each connect without sharing a line. R and S are relay letters. This is a two-position folding model, not a physical signal circuit.</p>
 </section></div></main><script>
 /* DATA */
@@ -52,12 +53,18 @@ function segment(a,b,cls){
   return shape('line',{x1,y1,x2,y2,class:cls});
 }
 let level=0, mask=0, history=[];
-model.levels.forEach((item,i)=>$('level').append(new Option(`Dispatch ${i+1}`,i)));
+model.levels.forEach((item,i)=>$('level').append(new Option(item.label??`Dispatch ${i+1}`,i)));
 const labels=['Top left','Top right','Bottom left','Bottom right'];
 model.corners.forEach((name,i)=>{
   const button=document.createElement('button');
   button.type='button';button.id='fold-'+i;button.textContent=labels[i];button.onclick=()=>{
-    history.push(mask);mask^=1<<i;draw();
+    const current=model.levels[level], next=mask^(1<<i), trial=current.states[next];
+    if(current.mode==='live'&&(!trial.paths[0].length||trial.short)){
+      $('status').dataset.state='blocked';
+      $('status').textContent=trial.short?'Fold blocked: it would cross the signals.':'Fold blocked: it would disconnect Amber.';
+      return;
+    }
+    history.push(mask);mask=next;draw();
   };$('buttons').append(button);
   const geo=model.geometry[i];$('creases').append(segment(...geo.crease,'crease'));
 });
@@ -83,13 +90,16 @@ function draw(){
     }
   });
   $('contacts').append(...solid);
+  $('rule').textContent=proof.mode==='live'?
+    `Amber must stay connected and separate after every fold. Folds used: ${history.length}. Best possible: ${proof.optimal}.`:'';
+  $('rule').hidden=proof.mode!=='live';
   $('status').dataset.state=state.won?'won':state.short?'crossed':'routing';
   $('status').textContent=state.won?'Both messages delivered.':state.short?'Crossed signals. Keep the two routes separate.':'Fold a corner to move its bridge.';
   $('amber').textContent='Amber A→a: '+(state.paths[0].length?state.paths[0].join(' → '):'open');
   $('blue').textContent='Blue B→b: '+(state.paths[1].length?state.paths[1].join(' → '):'open');
   $('undo').disabled=!history.length;
 }
-function reset(){history=[];mask=0;draw();}
+function reset(){history=[];mask=model.levels[level].start??0;draw();}
 $('level').onchange=()=>{level=Number($('level').value);reset();};
 $('reset').onclick=reset;$('undo').onclick=()=>{if(history.length){mask=history.pop();draw();}};
 $('save').onclick=()=>{

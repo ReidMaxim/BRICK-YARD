@@ -1,6 +1,6 @@
 import unittest
 
-from puzzle import CORNERS, crease_pattern, generate, geometry, reflect
+from puzzle import CORNERS, crease_pattern, generate, geometry, live_puzzle, reflect
 
 
 class ProofTests(unittest.TestCase):
@@ -39,6 +39,24 @@ class ProofTests(unittest.TestCase):
                     wins.append(mask)
             self.assertEqual(len(wins),1)
             self.assertGreaterEqual(wins[0].bit_count(),3)
+
+    def test_live_mode_requires_a_detour(self):
+        p=live_puzzle()
+        def reachable(mask):
+            q=p["states"][mask]
+            return bool(q["paths"][0]) and not q["short"]
+        # Independent frontier expansion; no NetworkX calls in the test solver.
+        seen={p["start"]}
+        frontier=set(seen)
+        for steps in range(1,5):
+            neighbors={n^(1<<f) for n in frontier for f in range(4)}
+            frontier={n for n in neighbors-seen if reachable(n)}
+            seen.update(frontier)
+            self.assertEqual(any(p["states"][n]["won"] for n in frontier), steps==4)
+        self.assertEqual((p["direct"],p["optimal"]),(2,4))
+        self.assertEqual(len(p["witness"]),5)
+        self.assertTrue(all(reachable(n) for n in p["witness"]))
+        self.assertTrue(all((a^b).bit_count()==1 for a,b in zip(p["witness"],p["witness"][1:])))
 
     def test_reflection_preserves_fixed_crease_endpoints_and_pad_spacing(self):
         self.assertEqual(reflect((4,0)),(4,0))

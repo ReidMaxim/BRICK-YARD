@@ -1,13 +1,13 @@
-"""Generate three puzzles, a crease pattern, and a standalone offline demo."""
+"""Generate three dispatches, a live relay, a crease pattern, and a standalone offline demo."""
 import argparse
 import json
 from pathlib import Path
-from puzzle import CORNERS, geometry, generate, crease_pattern
+from puzzle import CORNERS, geometry, generate, crease_pattern, live_puzzle
 
 cli=argparse.ArgumentParser(description=__doc__)
 cli.add_argument("output", type=Path)
 out=cli.parse_args().output
-levels=[generate(seed) for seed in (44,54,2004)]
+levels=[generate(seed) for seed in (44,54,2004)] + [live_puzzle()]
 model={"corners":CORNERS,"geometry":[geometry(c) for c in range(4)],
        "levels":levels,"crease":crease_pattern()}
 template=Path(__file__).with_name("index.html").read_text()
