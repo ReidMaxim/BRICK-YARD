@@ -20,6 +20,34 @@ def lamp_data(name):
     return cmfs, light, weights
 
 
+def tuned_light(cmfs, light, curves):
+    """Choose a nonnegative synthetic lamp spectrum with D65 diffuser XYZ."""
+    wl = cmfs.wavelengths
+    centers = np.arange(450., 661., 30.)
+    bands = np.exp(-.5*((wl[:,None]-centers)/12.)**2)
+    # Mix weights represent photopic luminance fractions, not drive settings.
+    values = cmfs.values.T
+    bands /= (values @ bands)[1]
+    white = values @ light.values
+    white /= white[1]
+    day_response = values @ bands
+    contrast = (values * (curves[:,1]-curves[:,0])) @ bands
+    objective = contrast[2]/white[2] - contrast[0]/white[0]
+    pair = []
+    for sign in (1.,-1.):
+        lp = linprog(sign*objective, A_eq=day_response, b_eq=white,
+                     bounds=(.005,.70), method="highs")
+        if not lp.success:
+            raise RuntimeError(f"Tuned-light fit failed: {lp.message}")
+        spd = bands @ lp.x
+        pair.append((abs(float(objective @ lp.x)), spd))
+    _, spd = max(pair, key=lambda item:item[0])
+    # Blend with the reference to avoid an out-of-gamut display preview.
+    reference = light.values / (values @ light.values)[1]
+    spd = .5*spd + .5*reference
+    return spd, values * spd
+
+
 def solve():
     lamps = {name: lamp_data(name) for name in LIGHTS}
     wavelengths = lamps["D65"][0].wavelengths
@@ -39,8 +67,11 @@ def solve():
             raise RuntimeError(f"Spectral fit failed: {result.message}")
         solutions.append(result.x)
     curves = basis @ np.array(solutions).T
+    cmfs,daylight,_ = lamps["D65"]
+    spd, tuned_weights = tuned_light(cmfs,daylight,curves)
+    all_weights = {name: row[2] for name,row in lamps.items()} | {"WHITE":tuned_weights}
     colors = {}
-    for name, (_, _, weights) in lamps.items():
+    for name, weights in all_weights.items():
         xyz = (weights @ curves).T
         native_white = colour.XYZ_to_xy(weights.sum(axis=1))
         lab = colour.XYZ_to_Lab(xyz, illuminant=native_white)
@@ -49,6 +80,9 @@ def solve():
             raise ValueError(f"{name} is outside the preview RGB gamut")
         hexes = ["#" + "".join(f"{x:02x}" for x in values) for values in np.rint(rgb*255).astype(int)]
         colors[name] = {"hex":hexes, "delta":float(colour.delta_E(lab[0],lab[1],method="CIE 2000")),
-                        "xyz":xyz.tolist()}
+                        "xyz":xyz.tolist(), "white_xyz":weights.sum(axis=1).tolist()}
+    day_spd=daylight.values/(cmfs.values.T @ daylight.values)[1]
+    graph_scale=max(day_spd.max(),spd.max())
     return {"observer":OBSERVER,"knots":KNOTS.tolist(),"reflectance_knots":np.array(solutions).tolist(),
-            "lights":colors}
+            "lights":colors,"white_lamp_graph":{"nm":wavelengths.tolist(),
+                "powers":(np.array([day_spd,spd])/graph_scale).tolist()}}

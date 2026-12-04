@@ -18,19 +18,21 @@ const {chromium}=tool('playwright-core'),portable=process.env.LIGHT_PORTABLE==='
    await page.goto(pathToFileURL(resolve(html)).href);
    assert.equal(await page.locator('#curves polyline').count(),2);
    const art=page.locator('figure svg').first();
-   for(const lamp of ['D65','A','FL11','D65']){
+   for(const lamp of ['D65','A','FL11','WHITE','D65']){
     const button=page.locator(`[data-light="${lamp}"]`);
     if(width===320)await button.tap();else await button.press('Enter');
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('button[aria-pressed=true]').count(),1);
     const [paper,ink]=await page.evaluate(()=>['paper','ink'].map(id=>getComputedStyle(document.getElementById(id)).fill));
     assert.equal(paper===ink,lamp==='D65');
+    assert.equal(await page.locator('#white-note').isVisible(),lamp==='WHITE');
+    assert.match(await page.locator('#line-a-label').textContent(),lamp==='WHITE'?/Daylight/:/Panel/);
     await art.screenshot({path:join(out,`${width}-${lamp}.png`)});
-    if(lamp==='A'&&width===1280)await page.screenshot({path:join(out,'Borrowed-Light.png'),fullPage:true});
+    if(lamp==='WHITE'&&width===1280)await page.screenshot({path:join(out,'Borrowed-Light.png'),fullPage:true});
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-   console.log(`PASS ${width} px: daylight match, two lamp reveals, original restored offline`);
+   console.log(`PASS ${width} px: daylight match, three lamp reveals, original restored offline`);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

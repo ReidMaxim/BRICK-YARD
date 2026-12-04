@@ -10,6 +10,22 @@ class ReflectanceChecks(unittest.TestCase):
     def setUpClass(cls):
         cls.model = solve()
 
+    def test_tuned_lamp_matches_white_but_reveals_the_moth(self):
+        reference = self.model["lights"]["D65"]
+        lamp = self.model["lights"]["WHITE"]
+        np.testing.assert_allclose(lamp["white_xyz"],reference["white_xyz"],atol=1e-10,rtol=0)
+        self.assertGreater(lamp["delta"],8)
+        self.assertNotEqual(*lamp["hex"])
+        data = self.model["white_lamp_graph"]
+        powers = np.array(data["powers"])
+        self.assertGreater(float(np.max(np.abs(powers[0]-powers[1]))),.2)
+        cmfs = colour.MSDS_CMFS[OBSERVER].copy().align(SHAPE)
+        diffuser = colour.SpectralDistribution(np.ones(len(data["nm"])),data["nm"])
+        for curve in powers:
+            illuminant = colour.SpectralDistribution(curve,data["nm"])
+            white = colour.sd_to_XYZ(diffuser,cmfs=cmfs,illuminant=illuminant,method="Integration")/100
+            np.testing.assert_allclose(white,reference["white_xyz"],atol=1e-10,rtol=0)
+
     def test_variables_bounded_and_genuinely_distinct(self):
         curves = np.array(self.model["reflectance_knots"])
         self.assertGreater(float(np.max(np.abs(curves[0]-curves[1]))), .4)
