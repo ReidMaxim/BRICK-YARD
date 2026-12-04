@@ -1,1 +1,1 @@
-{"name":"brick-yard-split-signal","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@automerge/automerge":"3.5.0","midi-writer-js":"3.2.1"},"devDependencies":{"esbuild":"0.28.0"}}
+{"name":"brick-yard-split-signal","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@automerge/automerge":"3.5.0","midi-file":"1.2.4","midi-writer-js":"3.2.1"},"devDependencies":{"esbuild":"0.28.0"}}

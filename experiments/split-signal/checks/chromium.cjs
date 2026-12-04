@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),{resolve}=require('node:path');
-const {readFile}=require('node:fs/promises'),{createRequire}=require('node:module');
+const {readFile,writeFile}=require('node:fs/promises'),{createRequire}=require('node:module');
 const [directory,preview]=process.argv.slice(2);
 if(!process.env.PLAYWRIGHT_TOOL_DIR||!directory)throw Error('Set PLAYWRIGHT_TOOL_DIR and pass the demo output directory.');
 const tool=createRequire(resolve(process.env.PLAYWRIGHT_TOOL_DIR,'package.json'));
@@ -72,6 +72,39 @@ const {chromium}=tool('playwright-core');
     assert.equal(await page.locator('#grid .disputed').count(),0);
     await act('#reset');
     assert.equal(await page.locator('#grid .disputed').count(),4);
+    if(process.env.SPLIT_IMPORT){
+      const at=process.env.SPLIT_IMPORT, input=page.locator('#midi-input');
+      await input.setInputFiles(resolve(at,'truncated.mid'));
+      await page.waitForFunction(()=>document.querySelector('#midi-status').textContent.includes('incomplete'));
+      assert.equal(await page.locator('#grid .disputed').count(),4);
+      await input.setInputFiles(resolve(at,'independent.mid'));
+      await page.waitForFunction(()=>!document.querySelector('#midi-use').disabled);
+      assert.equal(await page.locator('#grid .disputed').count(),4);
+      await act('#midi-use');
+      assert.equal(await page.locator('[data-mode="base"]').getAttribute('aria-pressed'),'true');
+      assert.match(await page.locator('#midi-status').textContent(),/4 notes at 100 BPM/);
+      assert.match(await page.locator('#grid li').nth(4).textContent(),/F♯4/);
+      assert.equal(await page.locator('#grid .disputed').count(),0);
+      await page.locator('#step').selectOption({value:'4'});
+      await page.locator('#side').selectOption('left');
+      await page.locator('#pitch').selectOption('64');
+      await act('#apply');
+      await page.locator('#side').selectOption('right');
+      await page.locator('#pitch').selectOption('67');
+      await act('#apply');
+      assert.equal(await page.locator('#grid .disputed').count(),1);
+      await page.evaluate(()=>window.__started=[]);
+      await act('#play');
+      await page.waitForFunction(()=>window.__started.length>=4);
+      const tune=await page.evaluate(()=>window.__started);
+      assert.equal(tune.length,5,JSON.stringify(tune));
+      assert.deepEqual(tune.filter(([time])=>Math.abs(time-tune[0][0]-1.2)<1e-6).map(([,p])=>p),[64,67]);
+      await act('#stop');
+      const download=page.waitForEvent('download');await act('#save');
+      await writeFile(resolve(at,`imported-duet-${width}.mid`),await readFile(await (await download).path()));
+      await act('#reset');
+      assert.equal(await page.locator('#grid .disputed').count(),4);
+    }
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);

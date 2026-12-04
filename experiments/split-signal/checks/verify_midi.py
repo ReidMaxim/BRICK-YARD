@@ -53,6 +53,16 @@ def notes(path):
     return on, off, tempo
 
 
+if len(sys.argv) == 3 and sys.argv[1] == '--import':
+    for width in (320,1280):
+        path = Path(sys.argv[2])/f"imported-duet-{width}.mid"
+        on, off, tempo = notes(path)
+        assert tempo == 600_000
+        assert on == Counter([(0,62,1),(256,64,1),(256,67,2),(448,71,1),(960,75,1)]), on
+        assert off == Counter({(tick+52,pitch,ch): n for (tick,pitch,ch),n in on.items()})
+        print(f"imported {width}: five voiced notes, exact MIDI delta timing and 100 BPM")
+    sys.exit(0)
+
 root = Path(sys.argv[1])
 score = json.loads((root/"score.json").read_text())
 for mode in ["base", "left", "right", "winner", "duet"]:

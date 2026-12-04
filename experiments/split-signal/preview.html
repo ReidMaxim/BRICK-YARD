@@ -34,6 +34,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </div>
 <div class="actions"><button type="button" id="apply">Set note</button><button type="button" id="clear-step">Undo this edit</button>
 <button type="button" id="clear-all">Clear both edits</button><button type="button" id="reset">Load example</button></div>
+<div class="actions"><label>Load a local MIDI melody<input id="midi-input" type="file" accept=".mid,.midi,audio/midi"></label>
+<button id="midi-use" type="button" disabled>Start both edits from this melody</button></div>
+<p class="note">Use one melody on the eighth-note grid, up to 16 steps. Keeps pitches, rests, and rounded tempo, not note lengths or instrument settings. Starting a melody replaces the current score and edits.</p>
+<output id="midi-status" aria-live="polite"></output>
 <output id="edit-status" aria-live="polite">Starting the offline editor…</output>
 </fieldset>
 <div class="modes" aria-label="Listening mode">
@@ -110,8 +114,8 @@ draw();
 window.addEventListener('split-error',()=>{
   el('edit-status').textContent='Could not start local editing. The sample playback still works.';
 },{once:true});
-window.addEventListener('split-ready',({detail:{arrangement,example}})=>{
-  let edits=structuredClone(example);
+window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,MIDI_LIMIT}})=>{
+  let edits=structuredClone(example),seed,pending,importRevision=0;
   function prepare(select,options){
     select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
   }
@@ -123,12 +127,12 @@ window.addEventListener('split-ready',({detail:{arrangement,example}})=>{
     el('edit-status').textContent=entry===undefined?'This step is unchanged on the selected side.':
       `Step ${step+1}, ${side} edit: ${note(entry)}.`;
   }
-  function apply(next,mode='duet'){
+  function apply(next,mode='duet',nextSeed=seed){
     // Keep the previous audible model if an unexpected browser/runtime failure occurs.
     try{
-      const updated=arrangement(next);
-      stop();edits=next;score=updated.score;states=updated.states;midi=updated.files;
-      selected=mode;draw();refresh();
+      const updated=arrangement(next,nextSeed);
+      stop();seed=nextSeed;edits=next;score=updated.score;states=updated.states;midi=updated.files;
+      selected=mode;draw();refresh();return true;
     }catch{el('edit-status').textContent='Could not apply the edit; the previous score is unchanged.';}
   }
   prepare(el('step'),Array.from({length:score.steps},(_,i)=>[i,i+1]));
@@ -143,7 +147,34 @@ window.addEventListener('split-ready',({detail:{arrangement,example}})=>{
     const next=structuredClone(edits);delete next[el('side').value][el('step').value];apply(next);
   };
   el('clear-all').onclick=()=>apply({left:{},right:{}});
-  el('reset').onclick=()=>apply(structuredClone(example));
+  function discardImport(){
+    importRevision++;pending=undefined;el('midi-use').disabled=true;
+  }
+  el('reset').onclick=()=>{
+    if(apply(structuredClone(example),'duet',{})){
+      discardImport();el('midi-status').textContent='';
+    }
+  };
+  el('midi-input').onchange=async()=>{
+    const file=el('midi-input').files[0];el('midi-input').value='';
+    if(!file)return;
+    discardImport();const rev=importRevision;
+    el('midi-status').textContent='Reading the MIDI clip locally…';
+    try{
+      if(file.size>MIDI_LIMIT)throw Error('Choose a MIDI file up to 8 KB.');
+      const result=importMidi(new Uint8Array(await file.arrayBuffer()));
+      if(rev!==importRevision)return;
+      pending=result;el('midi-use').disabled=false;
+      el('midi-status').textContent=`Ready: ${result.amount} notes at ${result.bpm} BPM. Nothing replaced yet.`;
+    }catch(e){if(rev===importRevision)el('midi-status').textContent=e.message;}
+  };
+  el('midi-use').onclick=()=>{
+    if(!pending)return;
+    const use=pending;
+    if(apply({left:{},right:{}},'base',use)){
+      discardImport();el('midi-status').textContent=`New starting melody: ${use.amount} notes at ${use.bpm} BPM. Edit either side.`;
+    }
+  };
   el('editor').disabled=false;refresh();
 },{once:true});
 </script><!-- ENGINE --></body></html>

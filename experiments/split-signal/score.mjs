@@ -2,7 +2,7 @@ import * as Merge from '@automerge/automerge';
 import Midi from 'midi-writer-js';
 
 export const BPM=96, STEPS=16, TICKS=64;
-const original=[57,0,60,64,62,0,65,69,55,0,62,67,60,0,64,69];
+export const original=Object.freeze([57,0,60,64,62,0,65,69,55,0,62,67,60,0,64,69]);
 export const example={
   left:{1:57,3:65,6:64,10:60,14:67},
   right:{3:69,5:62,6:67,10:64,14:71}
@@ -27,16 +27,18 @@ function values(doc){
     return {slot,pitch,choices,disputed:choices.length>1};
   });
 }
-export function assemble(edits=example,reverse=false){
+export function assemble(edits=example,reverse=false,{notes=original,bpm=BPM}={}){
+  if(!Array.isArray(notes)||notes.length!==STEPS||Array.from(notes).some(v=>!goodPitch(v))||!Number.isInteger(bpm)||bpm<40||bpm>240)
+    throw Error('A seed needs exactly 16 in-range notes and a tempo between 40 and 240 BPM.');
   if(!edits||typeof edits!=='object'||Array.isArray(edits)||Object.keys(edits).some(k=>k!=='left'&&k!=='right'))
     throw Error('Provide left and right edit objects.');
-  const base=Merge.from({notes:Object.fromEntries(original.map((n,i)=>[i,n]))},{actor:'01'});
+  const base=Merge.from({notes:Object.fromEntries(notes.map((n,i)=>[i,n]))},{actor:'01'});
   const left=branch(base,edits.left,'02'),right=branch(base,edits.right,'03');
   // Re-open both independent saves, like two locally exchanged score files.
   const a=Merge.load(Merge.save(left),{actor:'04'}), b=Merge.load(Merge.save(right),{actor:'05'});
   const joined=reverse?Merge.merge(b,a):Merge.merge(a,b);
   const union=values(joined);
-  return {bpm:BPM,steps:STEPS,base:values(base),left:values(left),right:values(right),union,
+  return {bpm,steps:STEPS,base:values(base),left:values(left),right:values(right),union,
     conflicts:union.filter(e=>e.disputed).map(({slot})=>slot)};
 }
 export function events(score,mode){

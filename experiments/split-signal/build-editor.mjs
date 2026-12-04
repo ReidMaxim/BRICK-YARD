@@ -18,7 +18,7 @@ const {outputFiles:[js]}=await build({
   }}],legalComments:'inline',
   supported:{'inline-script':false}
 });
-const licenses=await Promise.all(['@automerge/automerge','midi-writer-js'].map(n=>readFile(new URL(`./node_modules/${n}/LICENSE`,import.meta.url),'utf8')));
+const licenses=await Promise.all(['@automerge/automerge/LICENSE','midi-writer-js/LICENSE','midi-file/LICENSE.md'].map(n=>readFile(new URL(`./node_modules/${n}`,import.meta.url),'utf8')));
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const app=(await readFile(new URL('./preview.html',import.meta.url),'utf8'))
   .replace('<!-- SCORE -->',()=>`<script>const DATA=${JSON.stringify(data)};</script>`)

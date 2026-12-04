@@ -4,7 +4,7 @@ An offline merge becomes a piece of music. Two collaborators take the same sixte
 
 [Automerge 3.5.0](https://github.com/automerge/automerge/releases/tag/js%2Fautomerge-3.5.0) (MIT, tag `4d2a8f6bfecfb7f1e4fca126e6d2122ac526f903`) supplies separate replicas and actual conflict values after save/reopen/merge. [MidiWriterJS 3.2.1](https://github.com/grimmdude/MidiWriterJS/tree/ea1ea2c46f50dcebb66864b809c4a5cd52d3f4bd) (MIT, package source commit shown) writes interoperable MIDI from those voices. The package lock pins the two distributions and their dependencies. Their code and the Automerge WASM do not ship in the listening page; it holds only generated data and native Web Audio playback.
 
-The arranger deduplicates matching pitches and treats 0 as a rest, not a second audible note. Native Automerge's visible value in a conflict is called the “winner” for comparison; the duet doesn't mutate or resolve the stored dispute. When two pitches survive, they are played at the same tick on distinct MIDI channels. For portability, the exporter uses delta-timed note-on/off events. It is not a general DAW, does not support tempo or structural edits, and has no network or live shared room.
+The arranger deduplicates matching pitches and treats 0 as a rest, not a second audible note. Native Automerge's visible value in a conflict is called the “winner” for comparison; the duet doesn't mutate or resolve the stored dispute. When two pitches survive, they are played at the same tick on distinct MIDI channels. For portability, the exporter uses delta-timed note-on/off events. It is not a general DAW, does not support tempo changes within a phrase or structural edits, and has no network or live shared room.
 
 ## Reproduce
 
@@ -27,7 +27,7 @@ CLI refuses an existing output directory. No input contents are sent out. The br
 
 ## Verification
 
-- Four Node checks passed. The demo yielded four disagreements, identical choices in both merge orders, and byte-identical duet MIDI in either order. Matching edits and note-versus-rest were tested.
+- Four original Node checks passed. The demo yielded four disagreements, identical choices in both merge orders, and byte-identical duet MIDI in either order. Matching edits and note-versus-rest were tested.
 - A separately written Python reader decoded all five MIDI arrangements for the demo and a different input. It independently checked tempo, note times, durations, channels, pitches and end-of-track structure. The demo winner has 14 notes; the duet has 18.
 - Offline Chromium at 320 and 1280 CSS pixels checked Web Audio scheduling: the disagreement at the fourth step produced two simultaneous pitches in duet mode and only one in winner mode. The downloaded MIDI matched the CLI file exactly. No unsolicited audio, horizontal overflow, page errors or HTTP(S) requests. No real iPhone, physical sound-output measurement or external DAW import was verified.
 
@@ -52,7 +52,7 @@ node build-editor.mjs ./split-signal-editor.html
 
 Open the generated HTML in a browser with WebAssembly and DecompressionStream. Choose a side, step and pitch and press **Set note**. Put different pitches in the same step on each side, then compare **One note wins** and **Both notes survive**. Use **Undo this edit** to drop one side's change at the selected step, or **Load example** to restore the original comparison. MIDI export always follows the selected listening mode. Reload resets both simulated replicas; there is no live room, storage or synchronization.
 
-The editor builds with [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT, build-only). It bundles local Automerge and MidiWriterJS with their MIT notices, initializing the [Automerge slim runtime](https://automerge.org/docs/reference/library-initialization/) from the locked, gzip-compressed WASM embedded in the HTML (about 1.6 MB). The original lightweight CLI export is still prebuilt and read-only.
+The editor builds with [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT, build-only). It bundles Automerge, MidiWriterJS and the MIDI reader with their MIT notices, initializing the [Automerge slim runtime](https://automerge.org/docs/reference/library-initialization/) from the locked, gzip-compressed WASM embedded in the HTML (about 1.6 MB). The original lightweight CLI export is still prebuilt and read-only.
 
 Browser regression test with your existing Playwright install, on desktop- and mobile-width Chromium:
 
@@ -68,3 +68,23 @@ python3 checks/verify_midi.py "$scratch/custom"
 ```
 
 Both viewports checked that independent edited pitches 61 and 73 play together, the browser download is byte-identical to the CLI output for the same edits, undo removes the dispute, the example resets correctly, and there are zero HTTP(S) requests. These checks do not verify a real iPhone or an external DAW.
+
+
+## Start from your own MIDI
+
+In the editable HTML, choose a local `.mid` file, then choose **Start both edits from this melody**. Reading only stages it. Starting it replaces the current base and both edit sets; export any arrangement you want to keep first. The original exercise is still available under **Load example**; no edits or import contents leave the page.
+
+Export one melody of up to sixteen eighth-note positions starting at the clip origin (Common MIDI type 0 or 1, 8 KB max, pitches 48–83). The fixed clip tempo is rounded to an integer (40–240 BPM; absent tempo is 120 BPM). Rests and note starts are kept, but duration, velocity, instruments, expression, and metadata are not. Chords, overlapping notes, off-grid starts, percussion, tempo changes and longer phrases are rejected instead of flattened or clipped. MIDI merges still use actual Automerge conflict values.
+
+The importer uses [midi-file 1.2.4](https://github.com/carter-thaxton/midi-file/blob/f97a02956bdf09b2b72b9f900a82393973681f02/LICENSE.md) (MIT, v1.2.4 at that peeled commit); installed decoder and license matched upstream. The package lock pins the distribution, and the single HTML contains the notice. Before parsing, the editor limits input size, tick format, and chunk boundaries. Reads cannot move back from invalid embedded lengths.
+
+Three additional Node checks exercised canonical round-trip, framing, and unsupported inputs. To verify the browser workflow with an independent type-1 clip and an independent export decoder, add to the preceding browser fixture commands:
+
+```sh
+python checks/import_fixture.py "$scratch/import"
+SPLIT_EDITOR="$scratch/editor.html" SPLIT_CUSTOM="$scratch/custom" SPLIT_IMPORT="$scratch/import" \
+  node checks/chromium.cjs "$scratch/demo"
+python checks/verify_midi.py --import "$scratch/import"
+```
+
+Both Chromium widths used an independently constructed type-1 MIDI file with separate tempo and melody tracks. The loaded 100-BPM melody was not applied before confirmation. Two independent edits to its fifth step played together at the expected time; Python checked the downloaded duet's exact pitches, ticks and channels. No external DAW or real iPhone was tested.
