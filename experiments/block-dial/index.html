@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Dial | BRICK-YARD</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#eef2f0;background:#101521}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1000px;margin:auto;padding:clamp(14px,4vw,35px)}
+header{padding:12px 0 18px}
+small,.caption{color:#b7c8cc}
+h1{font-size:clamp(2.6rem,8vw,5.9rem);color:#ffd86b;line-height:.95;margin:.15em 0 .16em;letter-spacing:-.065em}
+p{margin:.4em 0}
+form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0}
+button,input{font:inherit;border-radius:6px;color:#fafafa;background:#202d3c;border:1px solid #82909c;min-height:42px;padding:.45rem .75rem}
+input{width:8rem}
+button{cursor:pointer}
+button[type=submit]{background:#ffd86b;color:#151b29;border-color:#ffd86b;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#art{border:1px solid #6e8491;border-radius:9px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+#status{min-height:1.5em;color:#ffd86b}
+</style>
+</head>
+<body>
+<main>
+<header><small>BRICK-YARD / EXPERIMENT 02 / OFFLINE</small><h1>Block Dial</h1>
+<p>Spin up a tiny night-lit neighborhood. Same seed, same skyline and walking route.</p></header>
+<form id="controls"><label for="seed">Seed</label><input id="seed" inputmode="numeric" required maxlength="10">
+<button type="submit">Generate</button><button type="button" id="shuffle">Shuffle</button><button type="button" id="route" aria-pressed="true">Hide route</button><button type="button" id="download">Save SVG</button><button type="button" id="map-download">Save map JSON</button></form>
+<div id="art"></div><p id="status" role="status"></p>
+<p class="caption">FastNoiseLite varies building height, roofs and green space. The street grid is fixed so the highlighted route remains connected.</p>
+</main>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

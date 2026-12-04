@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Courier | BRICK-YARD</title>
+<style>
+:root{color-scheme:dark;background:#131826;color:#e1eceb;font:16px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}
+main{padding:clamp(14px,4vw,36px);max-width:950px;margin:auto}
+small,#summary{color:#98dfd6;font:13px/1.4 ui-monospace,monospace;letter-spacing:.12em}
+h1{font-size:clamp(2.4rem,7vw,5.5rem);line-height:1;letter-spacing:-.06em;margin:.2em 0;color:#ffce68}
+p{margin:.4em 0 1em}
+.game{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(14px,4vw,38px);align-items:start}
+canvas{display:block;width:100%;max-width:540px;height:auto;max-height:64vh;object-fit:contain;border:1px solid #697d88;background:#172331;image-rendering:pixelated}
+.controls{padding:16px;border:1px solid #697d88;border-radius:8px;background:#202738;min-width:0}
+button,input::file-selector-button{font:inherit;min-height:44px;background:#283b4d;color:#f0f7f6;border:1px solid #8ba8ad;border-radius:6px;cursor:pointer;padding:6px 9px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffce68;outline-offset:2px}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,46px);gap:5px;margin:12px 0 18px}
+.pad button{font-size:1.3rem;padding:0}.pad [data-move=north]{grid-area:1/2}.pad [data-move=west]{grid-area:2/1}.pad [data-move=east]{grid-area:2/3}.pad [data-move=south]{grid-area:3/2}
+input{display:block;max-width:100%;margin-top:6px}
+#status{min-height:3em;color:#ffce68}
+@media(max-width:680px){.game{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:minmax(0,1fr) 142px;gap:6px}.panel-details{min-width:0}.pad{grid-template-columns:repeat(3,44px);margin:0}button{margin-bottom:3px}}
+</style></head>
+<body><main>
+<small>BRICK-YARD / MAP INTERCHANGE DEMO / 01</small><h1>Night Courier</h1>
+<p>Deliver to the gold tile in as few moves as you can. Walk the streets and parks; buildings are blocked.</p>
+<div class="game"><canvas id="map" role="img" aria-label="Top-down city map with a teal courier and gold drop-off marker"></canvas>
+<section class="controls" aria-label="Courier controls">
+<div class="panel-details"><p id="summary"></p><p id="status" role="status"></p>
+<button id="reset" type="button">Reset</button> <button id="hint" type="button" aria-pressed="true">Route hint</button></div>
+<div><div class="pad" aria-label="Direction pad"><button type="button" data-move="north" aria-label="North">↑</button><button type="button" data-move="west" aria-label="West">←</button><button type="button" data-move="east" aria-label="East">→</button><button type="button" data-move="south" aria-label="South">↓</button></div>
+<label for="load">Load Block Dial map</label><input type="file" id="load" accept=".json,application/json"></div>
+</section></div>
+<p>Keyboard: arrow keys or WASD. Touch: direction pad. Files stay on this device.</p>
+</main><script type="module" data-bundle-placeholder></script></body></html>
