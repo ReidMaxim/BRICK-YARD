@@ -12,6 +12,8 @@ model={"corners":CORNERS,"geometry":[geometry(c) for c in range(4)],
        "levels":levels,"crease":crease_pattern()}
 template=Path(__file__).with_name("index.html").read_text()
 out.mkdir()
-out.joinpath("fold-frequency.html").write_text(template.replace("/* DATA */",f"const model={json.dumps(model,allow_nan=False)};"))
+workshop=Path(__file__).with_name("workshop.js").read_text()
+out.joinpath("fold-frequency.html").write_text(template.replace("/* WORKSHOP */",workshop)
+                                           .replace("/* DATA */",f"const model={json.dumps(model,allow_nan=False)};"))
 out.joinpath("fold-frequency.fold").write_text(json.dumps(model["crease"],indent=2)+"\n")
 out.joinpath("proof.json").write_text(json.dumps(model,indent=2)+"\n")

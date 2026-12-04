@@ -30,3 +30,20 @@ Optional browser regression (run with Playwright Chromium installed):
 ```sh
 PLAYWRIGHT_TOOL_DIR=/path/to/separate/playwright/package node check_browser.cjs "$scratch/demo"
 ```
+
+## Build a switchboard
+
+In the standalone HTML, open **Build a switchboard**. Start from the Live relay layout or **Copy the active puzzle**. Each corner has two pairs of contact letters: one when flat and one when folded. Use the start checkboxes to choose which corners are already folded. **Dispatch** permits you to cross or disconnect a route while trying moves; **Live relay** blocks every step that crosses the two messages or disconnects Amber.
+
+The workshop evaluates all sixteen switch positions just from your contacts and finds a shortest legal route by breadth-first search. It accepts exactly one winning ending and requires a solution of at least two folds. A live board can force a detour when the shortest safe sequence is longer than the direct number of different corner positions. Workshop tests do not depend on the prebuilt NetworkX proof tables for this calculation.
+
+**Play this board** puts a verified layout into the puzzle chooser without replacing the four built-in puzzles. **Save board (.json)** creates a small data-only file for someone else to open in their offline editor. It stores only rule, start and contacts, not the solver output or answer. **Open a saved board** revalidates those inputs, fills the controls and waits for Play. Invalid downloads and launches are disabled. The existing `.fold` export describes only the common mechanical crease pattern, not the digital contacts.
+
+To repeat the browser and independent workshop checks after building the usual demo:
+
+```sh
+python workshop_fixture.py "$scratch/demo"
+FOLD_WORKSHOP=1 PLAYWRIGHT_TOOL_DIR=/path/to/tools node check_browser.cjs "$scratch/demo"
+```
+
+The custom fixture changes a single NW contact and makes the four-step live challenge solvable in two. NetworkX independently checked all sixteen custom masks and the shortest path. At 320 and 1280 CSS pixels the offline browser accepted the real edit, rejected duplicate letters and bad files, saved the authored layout, reopened it after reload, and delivered both messages. No physical circuits, real printed folds, mobile devices or live network were involved.
