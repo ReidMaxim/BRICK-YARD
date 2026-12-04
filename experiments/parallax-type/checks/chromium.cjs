@@ -26,11 +26,12 @@ const url=pathToFileURL(resolve(process.argv[2])).href;
      const area=ctx.getImageData(0,0,cn.width,cn.height);
      const [, ,columns,rows]=v.getAttribute('viewBox').split(' ').map(Number);
      const w=cn.clientWidth,h=cn.clientHeight,d=Math.min(devicePixelRatio||1,2),scale=Math.min((w-34)/columns,(h-34)/rows);
-     const expected=new Set(Array.from(v.querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h1/g),x=>x[1]+':'+x[2]));
+     const mask=Array.from(v.querySelectorAll('path'),p=>p.getAttribute('d')).join('');
+     const expected=new Set(Array.from(mask.matchAll(/M(\d+) (\d+)h1/g),x=>x[1]+':'+x[2]));
      let mismatch=0;
      for(let r=0;r<rows;r++)for(let c=0;c<columns;c++){
       const x=Math.floor((w*.5+(c+.5-columns/2)*scale)*d),y=Math.floor((h*.52+(r+.5-rows/2)*scale)*d);
-      const at=(y*area.width+x)*4, bright=area.data[at]>150;
+      const at=(y*area.width+x)*4, bright=area.data[at]>150||area.data[at+1]>130;
       if(bright!==expected.has(c+':'+r))mismatch++;
      }
      return {cells:columns*rows,mismatch};
@@ -73,7 +74,24 @@ const url=pathToFileURL(resolve(process.argv[2])).href;
    if(width===1280&&process.env.PARALLAX_STUDY_SCREENSHOT)await page.screenshot({path:process.env.PARALLAX_STUDY_SCREENSHOT,fullPage:true});
    await act('#ground');
    assert.equal(await page.locator('#shadow-a path').nth(1).getAttribute('d'),'');
-   console.log('Physical study (STOCK / FOOL):',parts,'added cells',additions.join('/'));
+   await act('#bridge');
+   assert.equal(await page.locator('#bridge').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('#shadow-a path').first().getAttribute('d'),pure);
+   const sparse=await page.locator('.shadow path:nth-child(2)').evaluateAll(handles=>handles.map(
+      n=>(n.getAttribute('d').match(/h1v1h-1z/g)||[]).length));
+   assert.ok(sparse.every((n,i)=>n<additions[i]),JSON.stringify({sparse,additions}));
+   assert.match(await page.locator('#bridge-check').textContent(),
+     new RegExp('one digital piece.*'+sparse[0]+' front-view cells and '+sparse[1]+' side-view cells'));
+   valid.push(await prove(0,'#shadow-a'),await prove(90,'#shadow-b'));
+   await act('[data-angle="45"]');
+   await page.waitForFunction(()=>document.querySelector('output').textContent==='45°');
+   if(width===1280&&process.env.PARALLAX_BRIDGE_SCREENSHOT)await page.screenshot({path:process.env.PARALLAX_BRIDGE_SCREENSHOT,fullPage:true});
+   await act('#bridge');
+   assert.equal(await page.locator('#shadow-a path').nth(1).getAttribute('d'),'');
+   const after=page.waitForEvent('download');
+   await act('#save');const finalSvg=await after;
+   assert.equal(finalSvg.suggestedFilename(),'stock-fool-proof.svg');
+   console.log('Physical study (STOCK / FOOL):',parts,'plinth cells',additions.join('/'),'bridge cells',sparse.join('/'));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
    console.log('PASS',width,'px / checked',valid.reduce((a,b)=>a+b,0),'rendered canvas cells against independently reprojected volume / offline SVG export');

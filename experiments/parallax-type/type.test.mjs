@@ -1,3 +1,4 @@
+import {bridge} from './bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {word,intersect,proof,surface,proofSheet,pieceSizes,ground,differences} from './type.mjs';
@@ -53,4 +54,27 @@ test('plinth study connects each column without removing either word',()=>{
     const rays=proof(study);
     masks.forEach((rows,k)=>rows.forEach((row,r)=>row.forEach((v,c)=>assert.ok(rays[k][r][c]>=v))));
   }
+});
+
+test('sparse bridge search connects disjoint pieces without deleting source voxels',()=>{
+  const front=[[1,0,0,0,1],[1,0,1,0,0],[0,0,1,0,1]];
+  const side=[[1,0,1],[0,1,0],[1,0,1]];
+  const old=intersect(front,side),b=bridge(old);
+  assert.equal(pieceSizes(b).length,1);
+  assert.equal(b.h,old.h);
+  assert.ok(b.count>old.count);
+  let checked=0;
+  for(let r=0;r<b.h;r++)for(let i=0;i<b.x;i++)for(let j=0;j<b.y;j++){
+    if(old.has(i,j,r))assert.ok(b.has(i,j,r));
+    if(b.added(i,j,r)){assert.ok(!old.has(i,j,r));checked++;}
+  }
+  assert.equal(checked,b.count-old.count);
+  const [a,c]=proof(b), masks=[front,side];
+  for(const [v,m] of [a,c].entries())for(let r=0;r<m.length;r++)
+    for(let k=0;k<m[r].length;k++)if(masks[v][r][k])assert.equal(m[r][k],1);
+});
+test('an already connected shape needs no bridges',()=>{
+  const exact=intersect([[1,1],[1,1]],[[1,1],[1,1]]);
+  const b=bridge(exact);assert.equal(b.count,exact.count);
+  assert.deepEqual(proof(b),proof(exact));
 });

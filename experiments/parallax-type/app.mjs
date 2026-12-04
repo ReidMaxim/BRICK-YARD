@@ -1,10 +1,11 @@
+import {bridge} from './bridge.mjs';
 import {H,word,intersect,proof,surface,proofSheet,pieceSizes,ground,differences} from './type.mjs';
 const $=id=>document.getElementById(id);
 const font=opentype.parse(Uint8Array.from(atob(FONT_BYTES),c=>c.charCodeAt(0)).buffer);
 const scratch=document.createElement('canvas');
 const raster=scratch.getContext('2d',{willReadFrequently:true});
 const display=$('view'), ctx=display.getContext('2d');
-let sculpture,model,labels,projected,raw,rawModel,study,studyModel,studyViews,grounded=false,queued=0;
+let sculpture,model,labels,projected,raw,rawModel,study,studyModel,studyViews,bridges,mode='exact',queued=0;
 
 function silhouette(text){
   const glyph=font.getPath(text,0,0,40,{kerning:true});
@@ -33,13 +34,15 @@ function svgProjection(id,mask,text,base){
   el.replaceChildren(path(false,'currentColor'),path(true,'#6bdcb7'));
 }
 function showMode(){
-  const views=grounded?studyViews:projected;
-  sculpture=grounded?study:raw;
-  model=grounded?studyModel:rawModel;
-  svgProjection('shadow-a',views[0],labels[0],grounded?projected[0]:null);
-  svgProjection('shadow-b',views[1],labels[1],grounded?projected[1]:null);
-  $('ground').setAttribute('aria-pressed',String(grounded));
-  $('ground').textContent=grounded?'Remove the added material':'Add a digital base and supports';
+  const modes={exact:[raw,rawModel,projected],ground:[study,studyModel,studyViews],bridge:bridges};
+  const [solid,mesh,views]=modes[mode];
+  sculpture=solid;model=mesh;
+  svgProjection('shadow-a',views[0],labels[0],mode==='exact'?null:projected[0]);
+  svgProjection('shadow-b',views[1],labels[1],mode==='exact'?null:projected[1]);
+  $('ground').setAttribute('aria-pressed',String(mode==='ground'));
+  $('ground').textContent=mode==='ground'?'Remove the digital plinth':'Add a digital plinth';
+  $('bridge').setAttribute('aria-pressed',String(mode==='bridge'));
+  $('bridge').textContent=mode==='bridge'?'Remove the sparse bridges':'Try sparse bridges';
   requestView();
 }
 function update(){
@@ -49,6 +52,7 @@ function update(){
     const volume=intersect(...masks);
     const views=proof(volume);
     if(JSON.stringify(masks)!==JSON.stringify(views))throw Error('Projection does not match the lettering.');
+    mode='exact';bridges=undefined;$('bridge-check').textContent='';
     labels=names;raw=volume;rawModel=surface(raw);projected=views;
     study=ground(volume);studyModel=surface(study);studyViews=proof(study);
     const pieces=pieceSizes(volume), [front,side]=differences(projected,studyViews);
@@ -100,7 +104,21 @@ document.querySelectorAll('[data-angle]').forEach(button=>button.addEventListene
   $('angle').value=button.dataset.angle;requestView();
 }));
 $('preset').addEventListener('click',()=>{$('front').value='STOCK';$('side').value='FOOL';update();});
-$('ground').addEventListener('click',()=>{if(raw){grounded=!grounded;showMode();}});
+$('ground').addEventListener('click',()=>{if(raw){mode=mode==='ground'?'exact':'ground';showMode();}});
+$('bridge').addEventListener('click',()=>{
+  if(!raw)return;
+  if(mode==='bridge'){mode='exact';showMode();return;}
+  try{
+    if(!bridges){
+      const solid=bridge(raw),parts=pieceSizes(solid).length,views=proof(solid);
+      if(parts!==1)throw Error('The tentative bridges do not connect every piece.');
+      const [a,b]=differences(projected,views);
+      bridges=[solid,surface(solid),views];
+      $('bridge-check').textContent=`Sparse bridges make one digital piece. They fill in ${a} front-view cells and ${b} side-view cells (${solid.count-raw.count} added blocks).`;
+    }
+    mode='bridge';showMode();
+  }catch(e){$('bridge-check').textContent=e.message;}
+});
 $('save').addEventListener('click',()=>{
   if(!projected)return;
   const url=URL.createObjectURL(new Blob([proofSheet(labels,projected)],{type:'image/svg+xml'}));
