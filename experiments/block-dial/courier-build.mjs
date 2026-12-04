@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {generate} from './block.mjs';
+import {toMapData} from './map-data.mjs';
+const read = f=>readFileSync(new URL(f,import.meta.url),'utf8');
+const core = read('./courier-core.mjs').replace(/^import .+\n/gm,'').replace(/^export /gm,'');
+const map = read('./map-data.mjs').replace(/^export /gm,'');
+const source = [`const DEMO_MAP=${JSON.stringify(toMapData(generate(2004)))};`,map,core,read('./courier-app.mjs')].join('\n;\n').replace(/<\/script/gi,'<\\/script');
+const tag='<script type="module" data-bundle-placeholder></script>';
+const template=read('./courier.html');
+if(!template.includes(tag))throw new Error('Missing courier script placeholder.');
+writeFileSync(new URL('./night-courier-offline.html',import.meta.url),template.replace(tag,()=>`<script type="module">\n${source}\n</script>`));
