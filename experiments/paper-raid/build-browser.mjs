@@ -8,10 +8,19 @@ const samples=await Promise.all([1,2,3,4,5].map(async i=>(await readFile(join(fo
 const {outputFiles:[script]}=await build({entryPoints:['app.mjs'],bundle:true,write:false,platform:'browser',
     format:'iife',target:'es2022',minify:true,supported:{'inline-script':false},legalComments:'inline',
     define:{PAPER_RAID_SAMPLES:JSON.stringify(samples)}});
-const license=(await readFile(new URL('./node_modules/jsqr/LICENSE',import.meta.url),'utf8'))
-    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const qrLicense=(await readFile(new URL('./QR-ENCODER-LICENSE.txt',import.meta.url),'utf8'))
-    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const licenses=[
+  ['jsQR','./node_modules/jsqr/LICENSE'],
+  ['qrcode-generator','./QR-ENCODER-LICENSE.txt'],
+  ['pdf-lib','./node_modules/pdf-lib/LICENSE.md'],
+  ['@pdf-lib/standard-fonts','./node_modules/@pdf-lib/standard-fonts/LICENSE.md'],
+  ['@pdf-lib/upng','./node_modules/@pdf-lib/upng/LICENSE'],
+  ['pako','./node_modules/pako/LICENSE'],
+  ['tslib','./node_modules/tslib/LICENSE.txt']
+];
+const notices=(await Promise.all(licenses.map(async ([name,path])=>{
+  const source=await readFile(new URL(path,import.meta.url),'utf8');
+  return `<h3>${name}</h3><pre>${source.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</pre>`;
+}))).join('');
 const template=await readFile(new URL('./index.html',import.meta.url),'utf8');
 await writeFile(out,template.replace('<!-- SCRIPT -->',()=>`<script>${script.text}</script>`)
-  .replace('<!-- LICENSE -->',()=>`<h3>jsQR</h3><pre>${license}</pre><h3>qrcode-generator</h3><pre>${qrLicense}</pre>`),{flag:'wx'});
+  .replace('<!-- LICENSE -->',()=>notices),{flag:'wx'});

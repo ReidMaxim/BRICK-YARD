@@ -89,7 +89,7 @@ let picture,luma,created,artRevision=0;
 const asPng=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('PNG export failed.')),'image/png'));
 function setCreated(value){
   created=value;
-  $('try-own').disabled=$('sheet').disabled=!value;
+  $('try-own').disabled=$('sheet').disabled=$('pdf').disabled=!value;
   $('own-cards').replaceChildren(...(value?.cards.map((blob,i)=>{
     const b=document.createElement('button');b.type='button';b.textContent=`Card ${i+1} PNG`;
     b.onclick=()=>save(blob,`paper-raid-card-${i+1}.png`);return b;
@@ -122,7 +122,7 @@ $('make').onclick=async()=>{
   $('art-note').textContent='Writing five QR fragments…';
   try{
     const result=await makeDeck(picture);
-    const value={cards:await Promise.all(result.cards.map(asPng)),sheet:await asPng(result.sheet)};
+    const value={cards:await Promise.all(result.cards.map(asPng)),sheet:await asPng(result.sheet),pdf:result.pdf};
     if(rev!==artRevision)return;
     setCreated(value);
     $('art-note').textContent='Deck ready. Download or test the actual QR cards. Any three can restore this preview.';
@@ -130,3 +130,5 @@ $('make').onclick=async()=>{
 };
 $('try-own').onclick=()=>{if(created)add(created.cards,true);};
 $('sheet').onclick=()=>{if(created)save(created.sheet,'paper-raid-print-sheet.png');};
+
+$('pdf').onclick=()=>{if(created)save(created.pdf,'paper-raid-print-sheet.pdf','application/pdf');};

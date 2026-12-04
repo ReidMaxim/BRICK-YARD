@@ -27,7 +27,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <div id="art-controls" hidden>
 <label for="cutoff">Black/white threshold</label> <input id="cutoff" type="range" min="1" max="255" value="150">
 <canvas id="source-preview" width="64" height="64" role="img" aria-label="Your 64 by 64 monochrome picture"></canvas>
-<div class="actions"><button class="primary" id="make" type="button">Make five QR cards</button><button id="try-own" type="button" disabled>Test my five cards</button><button id="sheet" type="button" disabled>Download print sheet (PNG)</button></div>
+<div class="actions"><button class="primary" id="make" type="button">Make five QR cards</button><button id="try-own" type="button" disabled>Test my five cards</button><button id="sheet" type="button" disabled>Download sheet (PNG)</button><button id="pdf" type="button" disabled>Download print PDF (US Letter)</button></div>
 <div class="actions" id="own-cards" aria-label="Download individual cards"></div>
 </div></section>
 <div class="layout">
@@ -42,5 +42,5 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <div class="actions"><button id="save" type="button" disabled>Download exact bitmap (.pbm)</button><button id="png" type="button" disabled>Download PNG</button></div>
 </section></div>
 <p class="note">Each file should show one QR card. Everything stays on this device. Crop any printable sheet to one card per photo before opening. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
-<details><summary>Bundled QR software licenses</summary><!-- LICENSE --></details>
+<details><summary>Bundled software licenses</summary><!-- LICENSE --></details>
 </main><!-- SCRIPT --></body></html>

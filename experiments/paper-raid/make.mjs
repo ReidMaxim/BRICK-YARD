@@ -1,5 +1,6 @@
 import qrcode from 'qrcode-generator';
 import {encode} from './recover.mjs';
+import {printDeck} from './print.mjs';
 import {readImage} from './scan.mjs';
 
 function canvas(width,height){
@@ -26,8 +27,10 @@ export function quantize(luma,cutoff,c){
   }
   ctx.putImageData(img,0,0);return {width,height,raw};
 }
-function drawCard(label,index){
-  const qr=qrcode(0,'M');qr.addData(label,'Byte');qr.make();
+function symbol(label){
+  const qr=qrcode(0,'M');qr.addData(label,'Byte');qr.make();return qr;
+}
+function drawCard(qr,index){
   const W=720,H=790,c=canvas(W,H),ctx=c.getContext('2d'),n=qr.getModuleCount();
   const scale=Math.floor(620/(n+8)),x=Math.floor((W-n*scale)/2),y=100+4*scale;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
@@ -40,10 +43,10 @@ function drawCard(label,index){
   return c;
 }
 export async function makeDeck({width,height,raw}){
-  const labels=await encode(width,height,raw),cards=labels.map(drawCard);
+  const codes=(await encode(width,height,raw)).map(symbol),cards=codes.map(drawCard);
   const sheet=canvas(1600,2530),ctx=sheet.getContext('2d');
   ctx.fillStyle='#fff';ctx.fillRect(0,0,sheet.width,sheet.height);
   ctx.fillStyle='#000';ctx.font='bold 40px monospace';ctx.fillText('PAPER RAID / CUT OUT FIVE CARDS',48,59);
   cards.forEach((card,i)=>ctx.drawImage(card,48+i%2*768,90+Math.floor(i/2)*806));
-  return {cards,sheet};
+  return {cards,sheet,pdf:await printDeck(codes)};
 }

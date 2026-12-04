@@ -69,12 +69,16 @@ const {chromium}=tool('playwright-core'),portable=process.env.PRA_PORTABLE==='1'
    await page.waitForFunction(()=>!document.querySelector('#try-own').disabled);
    await page.locator('#cutoff').fill('150');
    assert.ok(await page.locator('#try-own').isDisabled());
+   assert.ok(await page.locator('#pdf').isDisabled());
    await act('#make');
    await page.waitForFunction(()=>!document.querySelector('#try-own').disabled);
    const outputDir=join(fixtures,'maker-'+width);
    const fs=require('node:fs/promises');await fs.mkdir(outputDir,{recursive:true});
    const sheet=await readDownload('paper-raid-print-sheet.png','#sheet');
    await fs.writeFile(join(outputDir,'sheet.png'),sheet);
+   const pdf=await readDownload('paper-raid-print-sheet.pdf','#pdf');
+   assert.ok(pdf.subarray(0,5).equals(Buffer.from('%PDF-')));
+   await fs.writeFile(join(outputDir,'sheet.pdf'),pdf);
    for(let i=1;i<=5;i++){
     const name=`paper-raid-card-${i}.png`;
     const bytes=await readDownload(name,`#own-cards button:nth-child(${i})`);
