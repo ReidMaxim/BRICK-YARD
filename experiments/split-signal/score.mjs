@@ -7,7 +7,7 @@ export const example={
   left:{1:57,3:65,6:64,10:60,14:67},
   right:{3:69,5:62,6:67,10:64,14:71}
 };
-function goodPitch(value){
+export function goodPitch(value){
   return Number.isInteger(value)&&(value===0||value>=48&&value<=83);
 }
 function branch(base,edits,actor){

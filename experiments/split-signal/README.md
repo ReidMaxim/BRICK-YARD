@@ -88,3 +88,24 @@ python checks/verify_midi.py --import "$scratch/import"
 ```
 
 Both Chromium widths used an independently constructed type-1 MIDI file with separate tempo and melody tracks. The loaded 100-BPM melody was not applied before confirmation. Two independent edits to its fifth step played together at the expected time; Python checked the downloaded duet's exact pitches, ticks and channels. No external DAW or real iPhone was tested.
+
+## Swap editable branch cards
+
+Open **Exchange a branch card** in the same offline editor. To work with someone else:
+
+1. Start from the same melody. For a new melody, import your MIDI, stage it, and start both edits from it. You can send an empty branch card to give someone the same starting notes without sharing the original MIDI.
+2. Each person can work in a separate offline editor. Pick a side and edit. **Save selected side** downloads a small `.split.json` file containing the common melody, tempo and that side's explicit pitch edits, including rests.
+3. Open the other person's card, choose the other side and select **Replace selected side**. It replaces just that side, and only if the entire starting melody and tempo match. If the file supplies a different starting melody, **Start over with this card** is a separate action that replaces the current melody and both edits; use it in a new editor if you want to preserve your current work. Opening either file alone changes nothing.
+4. Try **Both notes survive** and download the new MIDI. Branch cards keep one editable side; a MIDI download keeps the selected audible arrangement.
+
+Branch cards are limited, versioned JSON data, not arbitrary Automerge documents, music streams or accounts. The editor rebuilds two actual Automerge branches from the matching payloads and reads their conflict values. Exchanging cards is manual; there is no live collaboration, end-to-end encryption, authentication, or revision history in the card.
+
+To repeat the two-editor exchange on Chromium at 320 and 1280 CSS pixels using the earlier Playwright install:
+
+```sh
+python checks/import_fixture.py "$scratch/cards"
+node checks/cards.cjs "$scratch/editor.html" "$scratch/cards"
+python checks/verify_midi.py --import "$scratch/cards"
+```
+
+Each width uses separate offline editor contexts for both saved branch cards and a fresh third reader. The checks reject a malformed file, stage a valid card before changes, refuse a different baseline for lane replacement, and verify the exact reconstructed duet against an independent decoder. This is not a real iPhone or external DAW test.

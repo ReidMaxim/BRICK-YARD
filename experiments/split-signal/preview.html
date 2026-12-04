@@ -16,6 +16,7 @@ li{min-height:72px;background:#1b2d38;border:1px solid var(--edge);border-radius
 li small{color:var(--muted);font-size:.75rem}li.disputed{border:1px dashed var(--heat);color:var(--heat);background:#392e2c}li.now{outline:2px solid var(--mint);outline-offset:1px}
 #mode-label{min-height:24px}
 #editor{border:1px solid var(--edge);border-radius:8px;margin:1rem 0;padding:.8rem;min-width:0}
+#cards{margin-top:.8rem}#cards summary{cursor:pointer;color:var(--mint)}
 #editor label{display:grid;gap:.2rem;font-size:.86rem}#editor p{margin:.2rem 0 .6rem}
 #editor output{display:block;min-height:1rem;margin:.6rem 0 .2rem;letter-spacing:0}
 #editor .actions+.actions{margin-top:.6rem}[hidden]{display:none!important}
@@ -38,6 +39,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <button id="midi-use" type="button" disabled>Start both edits from this melody</button></div>
 <p class="note">Use one melody on the eighth-note grid, up to 16 steps. Keeps pitches, rests, and rounded tempo, not note lengths or instrument settings. Starting a melody replaces the current score and edits.</p>
 <output id="midi-status" aria-live="polite"></output>
+<details id="cards">
+<summary>Exchange a branch card</summary>
+<p class="note">Save just the selected side as a small JSON file. It includes the starting melody and that side’s edits. Send it yourself; no account or server. Loading a card does not change the score until you apply it.</p>
+<div class="actions"><button id="card-save" type="button">Save selected side</button>
+<label>Open branch card<input id="card-input" type="file" accept=".json,application/json"></label></div>
+<div class="actions"><button id="card-apply" type="button" disabled>Replace selected side</button>
+<button id="card-adopt" type="button" disabled>Start over with this card</button></div>
+<output id="card-status" aria-live="polite"></output>
+</details>
 <output id="edit-status" aria-live="polite">Starting the offline editor…</output>
 </fieldset>
 <div class="modes" aria-label="Listening mode">
@@ -114,14 +124,26 @@ draw();
 window.addEventListener('split-error',()=>{
   el('edit-status').textContent='Could not start local editing. The sample playback still works.';
 },{once:true});
-window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,MIDI_LIMIT}})=>{
+window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,MIDI_LIMIT,writeCard,readCard,sameSeed,CARD_LIMIT}})=>{
   let edits=structuredClone(example),seed,pending,importRevision=0;
+  let pendingCard,cardRevision=0;
+  const currentSeed=()=>({notes:score.base.map(row=>row.pitch),bpm:score.bpm});
+  function refreshCard(){
+    const matching=pendingCard&&sameSeed(pendingCard.seed,currentSeed());
+    el('card-apply').disabled=!matching;el('card-adopt').disabled=!pendingCard;
+    if(pendingCard) el('card-status').textContent=matching
+      ? `Same starting melody. Apply this card to replace the ${el('side').value} side only.`
+      : 'Different starting melody. Start over with the card to replace the melody and both sides.';
+  }
+  function discardCard(){
+    cardRevision++;pendingCard=undefined;refreshCard();
+  }
   function prepare(select,options){
     select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
   }
   function refresh(){
     const step=Number(el('step').value), side=el('side').value;
-    const entry=edits[side][step];
+    const entry=edits[side][step];refreshCard();
     el('pitch').value=String(entry??score.base[step].pitch);
     el('clear-step').disabled=entry===undefined;
     el('edit-status').textContent=entry===undefined?'This step is unchanged on the selected side.':
@@ -152,7 +174,7 @@ window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,M
   }
   el('reset').onclick=()=>{
     if(apply(structuredClone(example),'duet',{})){
-      discardImport();el('midi-status').textContent='';
+      discardImport();discardCard();el('midi-status').textContent=el('card-status').textContent='';
     }
   };
   el('midi-input').onchange=async()=>{
@@ -173,6 +195,41 @@ window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,M
     const use=pending;
     if(apply({left:{},right:{}},'base',use)){
       discardImport();el('midi-status').textContent=`New starting melody: ${use.amount} notes at ${use.bpm} BPM. Edit either side.`;
+    }
+  };
+  el('card-save').onclick=()=>{
+    const side=el('side').value,json=writeCard(currentSeed(),edits[side]);
+    const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=`split-signal-${side}.split.json`;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  el('card-input').onchange=async()=>{
+    const file=el('card-input').files[0];el('card-input').value='';
+    if(!file)return;
+    discardCard();const rev=cardRevision;
+    el('card-status').textContent='Reading branch card locally…';
+    try{
+      if(file.size>CARD_LIMIT)throw Error('Choose a branch card up to 2 KB.');
+      const decoded=readCard(await file.text());
+      if(rev!==cardRevision)return;
+      pendingCard=decoded;refreshCard();
+    }catch(e){if(rev===cardRevision)el('card-status').textContent=e.message;}
+  };
+  el('card-apply').onclick=()=>{
+    if(!pendingCard||!sameSeed(pendingCard.seed,currentSeed()))return;
+    const side=el('side').value,next=structuredClone(edits);
+    next[side]=pendingCard.edits;
+    if(apply(next)){
+      discardCard();el('card-status').textContent=`Replaced the ${side} side. The other side is unchanged.`;
+    }
+  };
+  el('card-adopt').onclick=()=>{
+    if(!pendingCard)return;
+    const side=el('side').value,next={left:{},right:{}};
+    next[side]=pendingCard.edits;
+    if(apply(next,'duet',pendingCard.seed)){
+      discardCard();discardImport();el('midi-status').textContent='';
+      el('card-status').textContent=`Started a fresh comparison. The imported edit is on the ${side} side.`;
     }
   };
   el('editor').disabled=false;refresh();
