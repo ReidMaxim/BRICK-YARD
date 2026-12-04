@@ -1,4 +1,5 @@
 import {DEFAULT_SEED, generate, render} from './block.mjs';
+import {toMapData} from './map-data.mjs';
 const $ = id => document.getElementById(id);
 let model, svg, route = true;
 function draw() {
@@ -25,14 +26,16 @@ $('route').addEventListener('click',()=>{
   $('route').textContent=route?'Hide route':'Show route';
   draw();
 });
-$('download').addEventListener('click',()=>{
-  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+function save(content, type, ext){
+  const url=URL.createObjectURL(new Blob([content],{type}));
   const a=document.createElement('a');
   a.href=url;
-  a.download=`block-dial-${model.seed}.svg`;
+  a.download=`block-dial-${model.seed}.${ext}`;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
-});
+}
+$('download').addEventListener('click',()=>save(svg,'image/svg+xml','svg'));
+$('map-download').addEventListener('click',()=>save(JSON.stringify(toMapData(model))+'\n','application/json','json'));
 const start = new URLSearchParams(location.hash.slice(1)).get('seed');
 choose(DEFAULT_SEED,false);
 if(start!==null) choose(start,false);
