@@ -1,0 +1,1 @@
+{"name":"brick-yard-neon-seal","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@noble/ed25519":"3.0.0","@noble/hashes":"2.0.1"},"devDependencies":{"esbuild":"0.28.0"}}
