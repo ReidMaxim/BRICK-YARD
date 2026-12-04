@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clockwork Alibi | BRICK-YARD</title>
+<style>
+:root{color-scheme:dark;background:#151c20;color:#f3e9d5;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{width:min(1050px,100%);margin:auto;padding:clamp(13px,4vw,34px)}
+h1{font:700 clamp(2.55rem,9vw,5.7rem)/1 Georgia,serif;margin:.15em 0;color:#ffe1a5;letter-spacing:-.05em}
+h2{font-size:1.18rem;margin:0 0 .45rem}p{margin:.5rem 0 1rem}
+.eyebrow{font:700 .86rem ui-monospace,monospace;letter-spacing:.13em;color:#f4c979}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.26fr);gap:1rem;margin-top:1rem}
+.panel{min-width:0;background:#202a2d;border:1px solid #687878;border-radius:8px;padding:.85rem;margin-bottom:.8rem}
+.clock{margin:.75rem 0;border-top:1px solid #617173;padding:.55rem 0 0}.clock input{width:5.25rem}
+button,select,input{border:1px solid #829c96;background:#28383a;color:#fff2d5;min-height:44px;border-radius:6px;font:inherit;padding:.3rem .55rem}
+button{cursor:pointer}button.primary{background:#ffdc8e;color:#251f14;border-color:#ffdc8e;font-weight:800}
+:focus-visible{outline:3px solid #ffe1a5;outline-offset:2px}
+.actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
+ol{padding-left:1.2em;margin:.5em 0}li{margin:.4em 0}
+#graph{display:block;width:100%;height:230px;background:#162023;border:1px solid #657779;border-radius:7px}
+#status{min-height:1.5em;margin:.65rem 0 0;color:#ffdf97}
+.muted{color:#ccdbd0}.stamp{font:600 .9rem ui-monospace,monospace}
+@media(max-width:740px){.layout{grid-template-columns:1fr;gap:0}}
+</style></head><body><main>
+<header><p class="eyebrow">BRICK-YARD / FICTIONAL CASE FILE</p><h1>Clockwork Alibi</h1>
+<p>Someone replaced a museum label. The gallery sensor and the label printer both logged the wrong time. Reconstruct when it happened and prove which print job matches.</p></header>
+<div class="actions"><label for="seed">Case</label><input id="seed" type="number" min="1" max="9999" value="1947" aria-label="Case number"><button id="new" type="button">Load case</button></div>
+<div class="layout"><section><div class="panel"><h2>1. Synchronize the clocks</h2>
+<p class="muted">Both devices marked the same bell, which rang at <strong>19:00</strong>. Add or subtract minutes until each marks that time.</p>
+<div class="clock"><span id="gallery-bell" class="stamp"></span><div class="actions"><label for="gallery">Gallery correction</label><input id="gallery" type="number" min="-10" max="10" value="0"><span id="gallery-corrected"></span></div></div>
+<div class="clock"><span id="printer-bell" class="stamp"></span><div class="actions"><label for="printer">Printer correction</label><input id="printer" type="number" min="-10" max="10" value="0"><span id="printer-corrected"></span></div></div>
+</div><div class="panel"><h2>2. Compare the artifacts</h2>
+<p>Labels travel from printer to gallery in exactly <strong>two minutes</strong>. The replacement used the same ribbon color as its print job.</p>
+<p id="gallery-artifact" class="stamp"></p><ol id="artifacts"></ol></div></section>
+<section><div class="panel"><h2>3. Read the evidence board</h2>
+<div id="graph" role="img" aria-label="Graph of candidate print jobs; all facts also appear in the evidence list"></div>
+<p class="muted">Solid links match both facts. Dashed links match one. No line means neither fact matches. Use the clock evidence before trusting a link.</p></div>
+<div class="panel"><h2>4. File your finding</h2>
+<div class="actions"><label for="suspect">Print job</label><select id="suspect"></select><button id="claim" type="button" class="primary">Check finding</button></div>
+<p id="status" role="status">Opening the fictional evidence…</p></div></section></div>
+</main><script data-case-bundle></script></body></html>
