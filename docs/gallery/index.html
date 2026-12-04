@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Playable prototypes, tools and experiments from the BRICK-YARD workshop.">
+<title>Demo Gallery · BRICK//YARD</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.intro{padding:clamp(23px,5vw,57px) 0 9px}.intro p{max-width:60ch}
+.showcase{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0;overflow:hidden;padding:0;margin:0 0 22px;border-color:#6c6b58}
+.artwork{display:block;background:#131b29;align-self:stretch}
+.artwork img{display:block;width:100%;height:100%;min-height:250px;object-fit:cover}
+.details{padding:clamp(18px,4vw,42px);align-self:center}.details h2{font-size:clamp(2.1rem,5vw,3.5rem);letter-spacing:-.06em;margin:.25em 0}.details p{line-height:1.55;max-width:35ch}
+.tags{display:flex;gap:7px;flex-wrap:wrap;list-style:none;padding:0}.tags li{border:1px solid #6a756f;border-radius:30px;padding:3px 9px;color:#d7ddd9;font:13px ui-monospace,monospace}
+@media(max-width:700px){.showcase{grid-template-columns:1fr}.artwork img{min-height:0;height:auto}}
+</style>
+</head>
+<body>
+<header>
+<nav aria-label="Main navigation"><a href="../">Home</a><a href="../warehouse.html">Warehouse</a><a href="../inventor.html">Inventor lab</a><a href="./" aria-current="page">Gallery</a><a href="https://github.com/ReidMaxim/BRICK-YARD">GitHub ↗</a></nav>
+<div class="intro">
+<small>BRICK//YARD / PLAYABLE BUILDS</small>
+<h1>Demo <span>Gallery</span></h1>
+<p class="lead">What we built with the bricks.</p>
+<p>Try the working experiments. The warehouse is where we find components; this is where we put them together.</p>
+</div>
+</header>
+<main>
+<article class="showcase">
+<a class="artwork" href="block-dial/#seed=2004" aria-label="Play Block Dial, starting from seed 2004"><img src="block-dial/seed-2004.svg" width="960" height="680" alt="An isometric night-time city block with lit windows and a gold walking route"></a>
+<div class="details">
+<small>01 / WORLD BUILDING</small><h2>Block Dial</h2>
+<p>Spin up a night-lit neighborhood, trace a walking route, then save the result as an SVG. Same seed, same block.</p>
+<ul class="tags" aria-label="Demo features"><li>Playable</li><li>Seeded</li><li>No login</li></ul>
+<a class="cta" href="block-dial/#seed=2004">Play Block Dial →</a>
+<a class="cta secondary" href="https://github.com/ReidMaxim/BRICK-YARD/blob/298a772d69b6046506b01999ff9c27036afed61e/experiments/block-dial/README.md">Source &amp; notes</a>
+</div>
+</article>
+</main>
+<footer>BRICK//YARD · Public experiments · <a href="../">Back to the workshop</a></footer>
+</body></html>
