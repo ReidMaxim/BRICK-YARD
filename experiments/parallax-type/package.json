@@ -1,0 +1,1 @@
+{"name":"brick-yard-parallax-type","private":true,"version":"0.1.0","type":"module","scripts":{"test":"node --test type.test.mjs","build":"node build.mjs"},"dependencies":{"opentype.js":"1.3.4"}}
