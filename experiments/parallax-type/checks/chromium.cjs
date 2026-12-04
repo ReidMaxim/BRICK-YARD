@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),{readFile}=require('node:fs/promises');
 const {createRequire}=require('node:module');
-const {resolve}=require('node:path');
+const {resolve,join}=require('node:path');
 if(!process.env.PLAYWRIGHT_TOOL_DIR||!process.argv[2])throw new Error('Set PLAYWRIGHT_TOOL_DIR and pass the path to the built HTML.');
 const tool=createRequire(resolve(process.env.PLAYWRIGHT_TOOL_DIR,'package.json'));
 const {chromium}=tool('playwright-core');
@@ -76,6 +76,11 @@ const url=pathToFileURL(resolve(process.argv[2])).href;
    assert.equal(await page.locator('#shadow-a path').nth(1).getAttribute('d'),'');
    await act('#bridge');
    assert.equal(await page.locator('#bridge').getAttribute('aria-pressed'),'true');
+   if(process.env.PARALLAX_MESH_FIXTURES){
+    const next=page.waitForEvent('download');await act('#save-volume');const source=await next;
+    assert.equal(source.suggestedFilename(),'stock-fool-connected-voxels.json');
+    await source.saveAs(join(process.env.PARALLAX_MESH_FIXTURES,`stock-fool-${width}.json`));
+   }
    assert.equal(await page.locator('#shadow-a path').first().getAttribute('d'),pure);
    const sparse=await page.locator('.shadow path:nth-child(2)').evaluateAll(handles=>handles.map(
       n=>(n.getAttribute('d').match(/h1v1h-1z/g)||[]).length));

@@ -43,6 +43,7 @@ function showMode(){
   $('ground').textContent=mode==='ground'?'Remove the digital plinth':'Add a digital plinth';
   $('bridge').setAttribute('aria-pressed',String(mode==='bridge'));
   $('bridge').textContent=mode==='bridge'?'Remove the sparse bridges':'Try sparse bridges';
+  $('save-volume').disabled=mode!=='bridge';
   requestView();
 }
 function update(){
@@ -118,6 +119,16 @@ $('bridge').addEventListener('click',()=>{
     }
     mode='bridge';showMode();
   }catch(e){$('bridge-check').textContent=e.message;}
+});
+$('save-volume').addEventListener('click',()=>{
+  if(mode!=='bridge'||!sculpture)return;
+  const {x,y,h,has}=sculpture;
+  const rows=Array.from({length:h*y},(_,r)=>Array.from({length:x},(_,i)=>
+    has(i,r%y,Math.floor(r/y))?'1':'0').join(''));
+  const content=JSON.stringify({format:'brick-yard/parallax-voxels@1',words:labels,size:[x,y,h],rows});
+  const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=labels.join('-').toLowerCase()+'-connected-voxels.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
 $('save').addEventListener('click',()=>{
   if(!projected)return;
