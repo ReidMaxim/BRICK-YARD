@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borrowed Light | BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;background:#111a20;color:#edeae0;font:16px/1.5 system-ui,sans-serif;--paper:#999;--ink:#999;}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:clamp(16px,4vw,42px)}
+.strap,#readout{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.08em;color:#c0e5df}
+h1{font:700 clamp(2.8rem,11vw,6.1rem)/.96 Georgia,serif;margin:.15em 0 .18em;letter-spacing:-.055em}
+p{margin:.45rem 0 1rem}.note{font-size:.91rem;color:#b5c6cd;max-width:70ch}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap}button{background:#213039;color:#f5eee7;border:1px solid #59757d;border-radius:.34rem;min-height:44px;padding:.44rem .78rem;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#c0e5df;color:#15262a;border-color:#c0e5df}button:focus-visible{outline:2px solid #f6c5a1;outline-offset:2px}
+.stage{display:grid;gap:1rem;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);margin-top:1rem}
+figure{border:1px solid #59757d;border-radius:.45rem;margin:0;overflow:hidden;background:#19272c}
+svg{display:block;width:100%;height:auto}figcaption{font-size:.85rem;color:#bfced0;padding:.45rem .65rem}
+#paper{fill:var(--paper)}#ink{fill:var(--ink)}.line-a{stroke:#eea69e}.line-b{stroke:#94e4d8}
+.legend{display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;padding:0 .65rem .5rem}
+.legend span:first-child{color:#eea69e}.legend span:last-child{color:#94e4d8}
+@media(max-width:650px){.stage{grid-template-columns:1fr}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD · OPTICAL STUDY</p>
+<h1>Borrowed Light</h1>
+<p>Two virtual materials match under daylight. Try the warm bulb or a second white light tuned to reveal the hidden moth.</p>
+<div class="actions" aria-label="Simulated light source">
+<button data-light="D65" type="button">Daylight</button><button data-light="A" type="button">Warm bulb</button>
+<button data-light="FL11" type="button">Fluorescent</button>
+<button data-light="WHITE" type="button">Tuned white</button>
+</div>
+<p role="status" id="readout"></p>
+<p id="white-note" class="note" hidden>Same modeled white on a perfect reflector, different light spectrum. The paint colors are simulated.</p>
+<div class="stage">
+<figure>
+<svg viewBox="0 0 600 345" role="img" aria-labelledby="art-title"><title id="art-title">Moth panel</title>
+<rect id="paper" width="600" height="345" />
+<g id="ink">
+<path id="wing" d="M298 169 248 99 176 73 75 88 94 121 174 133 117 144 150 173 228 175 153 196 184 216 252 202 205 236 231 257 270 224 289 194 279 223 292 245 294 206Z"/>
+<use href="#wing" transform="translate(600 0) scale(-1 1)" />
+<path d="M300 129 307 148 307 190 300 233 293 190 293 148Z M295 145 267 116 265 101 270 101 273 114 300 139 327 114 330 101 335 101 333 116 305 145Z"/>
+</g></svg><figcaption>01 · Moth panel / the design and its background are two separate reflectance curves.</figcaption></figure>
+<figure>
+<svg viewBox="0 0 330 220" role="img" id="spectral-chart" aria-label="Two different reflectance curves over wavelengths 380 to 780 nanometers">
+<path d="M37 22 V185 H304 M37 103 H304" fill="none" stroke="#49636e"/>
+<g fill="#bfced0" font-family="system-ui" font-size="11"><text x="7" y="26" id="chart-top">100</text><text x="22" y="188">0</text>
+<text x="37" y="204">380 nm</text><text x="264" y="204">780 nm</text></g>
+<g id="curves" fill="none" stroke-width="2.5" stroke-linejoin="round"></g>
+</svg><div class="legend"><span id="line-a-label">Panel spectrum</span><span id="line-b-label">Moth spectrum</span></div>
+<figcaption id="chart-note">02 · Reflectance (%) / the spectra stay different even when the colors match.</figcaption></figure>
+</div>
+<p class="note">Switching the lamp changes the simulation, not your display’s physical lighting. CIEDE2000 measures the modeled color difference under each lamp; these are not measured inks, a print recipe, or a calibrated display test.</p>
+</main><script>
+/* SOLVED */
+const $=id=>document.getElementById(id);
+const lamps={D65:'Daylight D65',A:'Warm bulb / Illuminant A',FL11:'Fluorescent FL11',WHITE:'Tuned white'};
+const ns='http://www.w3.org/2000/svg';
+function chart(tuned){
+  const samples=tuned?data.white_lamp_graph.powers:data.reflectance_knots;
+  const nm=tuned?data.white_lamp_graph.nm:data.knots;
+  $('curves').replaceChildren(...samples.map((curve,i)=>{
+    const line=document.createElementNS(ns,'polyline');
+    line.setAttribute('points',curve.map((v,j)=>[37+(nm[j]-380)*267/400,185-v*163].join(',')).join(' '));
+    line.setAttribute('class',i?'line-b':'line-a');
+    return line;
+  }));
+  $('chart-top').textContent=tuned?'1':'100';
+  $('line-a-label').textContent=tuned?'Daylight D65':'Panel spectrum';
+  $('line-b-label').textContent=tuned?'Tuned white':'Moth spectrum';
+  $('chart-note').textContent=tuned?'02 · Relative lamp power / same modeled white, different spectra.':
+    '02 · Reflectance (%) / the spectra stay different even when the colors match.';
+  $('spectral-chart').setAttribute('aria-label',tuned?'Daylight and tuned white emitted power, 380 to 780 nanometers':
+    'Panel and moth reflectance, 380 to 780 nanometers');
+  $('white-note').hidden=!tuned;
+}
+function show(key){
+  const {hex,delta}=data.lights[key], css=document.documentElement.style;
+  css.setProperty('--paper',hex[0]);css.setProperty('--ink',hex[1]);chart(key==='WHITE');
+  $('readout').textContent=lamps[key]+' · ΔE₀₀ '+delta.toFixed(2)+' · '+(hex[0]===hex[1]?'the preview swatches match':'the preview swatches separate');
+  $('art-title').textContent=hex[0]===hex[1]?'Moth panel: pattern hidden under daylight':'Moth panel: pattern revealed under '+lamps[key];
+  document.querySelectorAll('[data-light]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.light===key)));
+}
+document.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>show(b.dataset.light));
+show('D65');
+</script></body></html>
