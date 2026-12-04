@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {word,intersect,proof,surface,proofSheet} from './type.mjs';
+
+test('re-projects both input masks exactly across sparse rows',()=>{
+  for(let n=1;n<=80;n++){
+    const masks=[n%11+2,n%7+2].map((w,k)=>Array.from({length:8},(_,r)=>
+      Array.from({length:w},(_,c)=>r!==3&&(c===(n+r+k)%w||(c*31+r*11+n+k)%5<2)?1:0)));
+    const volume=intersect(...masks);
+    assert.deepEqual(proof(volume),masks);
+    assert.equal(volume.count,masks[0].reduce((sum,row,r)=>sum+row.filter(Boolean).length*masks[1][r].filter(Boolean).length,0));
+  }
+});
+test('letters and incompatible masks are checked without truncation',()=>{
+  assert.equal(word(' noise '),'NOISE');
+  for(const t of ['', '<svg>', 'ABC123', 'abcdefg'])assert.throws(()=>word(t));
+  assert.throws(()=>intersect([[1],[0]],[[1],[1]]),/matching occupied rows/);
+  assert.throws(()=>intersect([[0]],[[0]]),/no relief/);
+  assert.throws(()=>intersect([[2]],[[1]]),/Invalid binary/);
+});
+test('surface omits adjacent faces and emits exposed top',()=>{
+  const one=intersect([[1]],[[1]]);
+  assert.equal(surface(one).length,5);
+  const adjacent=intersect([[1,1]],[[1]]);
+  assert.equal(surface(adjacent).length,8);
+  assert.equal(surface(adjacent).filter(f=>f.n[0]===1).length,1);
+});
+test('print proof contains actual voxel projections, not a font dependency',()=>{
+  const data=proof(intersect([[1,0],[1,1]],[[0,1,1],[1,0,1]]));
+  const svg=proofSheet(['A','B'],data);
+  assert.match(svg,/00° \/ A/);
+  assert.match(svg,/90° \/ B/);
+  assert.match(svg,/M2 1h1v1h-1z/);
+  assert.throws(()=>proofSheet(['<a>','B'],data));
+});

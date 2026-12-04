@@ -1,0 +1,61 @@
+const assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),{readFile}=require('node:fs/promises');
+const {createRequire}=require('node:module');
+const {resolve}=require('node:path');
+if(!process.env.PLAYWRIGHT_TOOL_DIR||!process.argv[2])throw new Error('Set PLAYWRIGHT_TOOL_DIR and pass the path to the built HTML.');
+const tool=createRequire(resolve(process.env.PLAYWRIGHT_TOOL_DIR,'package.json'));
+const {chromium}=tool('playwright-core');
+const portable=process.env.PARALLAX_PORTABLE==='1'?tool('@sparticuz/chromium'):null;
+const url=pathToFileURL(resolve(process.argv[2])).href;
+(async()=>{
+ for(const width of [320,1280]){
+  const browser=await chromium.launch(portable?{executablePath:await portable.executablePath(),args:portable.args,headless:true}:{headless:true});
+  try{
+   const context=await browser.newContext({offline:true,viewport:{width,height:960},isMobile:width===320,hasTouch:width===320,acceptDownloads:true});
+   const page=await context.newPage();
+   const requests=[],errors=[];
+   page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(url);page.setDefaultTimeout(6500);
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('SIGNAL ↔ NOISE'));
+   const act=selector=>width===320?page.locator(selector).tap():page.locator(selector).click();
+   const prove=async(deg,id)=>{
+    await act(`[data-angle="${deg}"]`);
+    await page.waitForFunction(d=>document.querySelector('output').textContent===`${String(d).padStart(2,'0')}°`,deg);
+    const lost=await page.evaluate(sel=>{
+     const v=document.querySelector(sel),cn=document.querySelector('#view'),ctx=cn.getContext('2d');
+     const area=ctx.getImageData(0,0,cn.width,cn.height);
+     const [, ,columns,rows]=v.getAttribute('viewBox').split(' ').map(Number);
+     const w=cn.clientWidth,h=cn.clientHeight,d=Math.min(devicePixelRatio||1,2),scale=Math.min((w-34)/columns,(h-34)/rows);
+     const expected=new Set(Array.from(v.querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h1/g),x=>x[1]+':'+x[2]));
+     let mismatch=0;
+     for(let r=0;r<rows;r++)for(let c=0;c<columns;c++){
+      const x=Math.floor((w*.5+(c+.5-columns/2)*scale)*d),y=Math.floor((h*.52+(r+.5-rows/2)*scale)*d);
+      const at=(y*area.width+x)*4, bright=area.data[at]>150;
+      if(bright!==expected.has(c+':'+r))mismatch++;
+     }
+     return {cells:columns*rows,mismatch};
+    },id);
+    assert.equal(lost.mismatch,0,JSON.stringify(lost));
+    return lost.cells;
+   };
+   const valid=[await prove(0,'#shadow-a'),await prove(90,'#shadow-b')];
+   await act('#preset');await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('STOCK ↔ FOOL'));
+   await page.locator('#front').fill('ALPHA');await page.locator('#side').fill('BETA');await act('button[type=submit]');
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('ALPHA ↔ BETA'));
+   valid.push(await prove(0,'#shadow-a'),await prove(90,'#shadow-b'));
+   const pending=page.waitForEvent('download');
+   await act('#save');
+   const d=await pending;
+   assert.equal(d.suggestedFilename(),'alpha-beta-proof.svg');
+   const svg=await readFile(await d.path(),'utf8');
+   assert.match(svg,/00° \/ ALPHA/);assert.match(svg,/90° \/ BETA/);
+   await act('#preset');
+   await act('[data-angle="45"]');
+   await page.waitForFunction(()=>document.querySelector('output').textContent==='45°');
+   if(width===1280&&process.env.PARALLAX_SCREENSHOT)await page.screenshot({path:process.env.PARALLAX_SCREENSHOT,fullPage:true});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+   console.log('PASS',width,'px / checked',valid.reduce((a,b)=>a+b,0),'rendered canvas cells against independently reprojected volume / offline SVG export');
+  }finally{await browser.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});

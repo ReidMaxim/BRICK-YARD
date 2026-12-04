@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Two words carved into one digital sculpture. Turn ninety degrees to read the other face.">
+<title>Parallax Type · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;--text:#faf2dd;--muted:#bbc7b9;--line:#485c51;--moss:#17231e;--a:#f9b459;--b:#72d6bc;font:16px/1.5 system-ui,sans-serif;color:var(--text);background:#131d19}
+*{box-sizing:border-box}body{margin:0}main{max-width:1030px;margin:auto;padding:clamp(15px,4vw,42px)}
+.kicker,.eyebrow,output{font:700 .75rem/1.4 ui-monospace,monospace;letter-spacing:.10em;color:var(--b)}
+h1{margin:.12em 0;font:700 clamp(3rem,10vw,6.7rem)/.96 Georgia,serif;letter-spacing:-.06em}
+p{margin:.4em 0 .9em}.intro{max-width:53ch;color:var(--muted)}
+.stage{background:#223229;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:1.3rem 0 .7rem}
+.stage header{display:flex;justify-content:space-between;align-items:center;padding:.55rem 1rem;border-bottom:1px solid #46574d}
+#view{width:100%;height:clamp(215px,42vw,385px);display:block}
+.controls,.preset{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.controls label{flex:1;min-width:150px}.controls input[type=range]{width:100%;display:block;accent-color:var(--a);min-height:34px}
+button,input{font:inherit;color:var(--text)}button{cursor:pointer;border:1px solid #668176;border-radius:5px;min-height:44px;padding:.4rem .75rem;background:#263b31}button.primary{background:var(--a);color:#271808;border-color:var(--a);font-weight:750}
+:focus-visible{outline:3px solid #ffd786;outline-offset:3px}
+form{display:flex;gap:.6rem;align-items:end;flex-wrap:wrap;margin-top:1rem}form label{min-width:110px;flex:1;max-width:180px;color:var(--muted)}
+form input{display:block;width:100%;min-height:44px;border:1px solid #668176;border-radius:5px;background:#203128;padding:.35rem .55rem;text-transform:uppercase}
+.proof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:0 0 1rem}
+figure{margin:0;border:1px solid var(--line);padding:.55rem .75rem;border-radius:5px;background:var(--moss)}
+figcaption{color:var(--muted);font-size:.85rem}.shadow{display:block;width:100%;height:76px;margin-top:.35rem;color:var(--a);shape-rendering:crispEdges}#shadow-b{color:var(--b)}
+#status{min-height:1.6rem;color:var(--b)}.note,.credits{color:var(--muted);font-size:.9rem}
+@media(max-width:445px){.controls label{flex-basis:100%}form label{max-width:none}}
+</style></head><body><main>
+<header><p class="kicker">BRICK//YARD / WORKSHOP OBJECTS</p>
+<h1>Parallax Type</h1><p class="intro">One sculpture, two words. Turn it 90° and a thicket of copper blocks becomes a different sign.</p></header>
+<div class="stage"><header><span class="eyebrow">THE TURNING TABLE</span><output for="angle" id="angle-readout"></output></header>
+<canvas id="view" aria-label="Rotating digital type sculpture"></canvas></div>
+<div class="controls">
+<button data-angle="0" type="button">Front · 0°</button><button data-angle="45" type="button">Oblique</button><button data-angle="90" type="button">Side · 90°</button>
+<label for="angle">Turn the sculpture<input id="angle" type="range" min="0" max="90" value="36"></label>
+</div>
+<form id="words">
+<label for="front">Front word<input id="front" required maxlength="6" pattern="[A-Za-z]{1,6}" value="SIGNAL" spellcheck="false" autocomplete="off"></label>
+<label for="side">Side word<input id="side" required maxlength="6" pattern="[A-Za-z]{1,6}" value="NOISE" spellcheck="false" autocomplete="off"></label>
+<button class="primary" type="submit">Carve words</button>
+</form>
+<p id="status" role="status"></p>
+<div class="proof">
+<figure><figcaption>00° / Front projection</figcaption><svg id="shadow-a" class="shadow" role="img" aria-label="Front projection"></svg></figure>
+<figure><figcaption>90° / Side projection</figcaption><svg id="shadow-b" class="shadow" role="img" aria-label="Side projection"></svg></figure>
+</div>
+<div class="preset"><button type="button" id="preset">Try STOCK / FOOL</button><button type="button" id="save">Save projection proof · SVG</button></div>
+<p class="note">The proof checks the sculpture from straight-on angles. This is a digital study, not a print-ready model.</p>
+<p class="credits">Type: Silkscreen (SIL OFL 1.1). Glyph outlines: OpenType.js (MIT). The generated page includes their notices.</p>
+</main><!-- BUNDLE --></body></html>

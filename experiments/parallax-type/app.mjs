@@ -1,0 +1,91 @@
+import {H,word,intersect,proof,surface,proofSheet} from './type.mjs';
+const $=id=>document.getElementById(id);
+const font=opentype.parse(Uint8Array.from(atob(FONT_BYTES),c=>c.charCodeAt(0)).buffer);
+const scratch=document.createElement('canvas');
+const raster=scratch.getContext('2d',{willReadFrequently:true});
+const display=$('view'), ctx=display.getContext('2d');
+let sculpture,model,labels,projected,queued=0;
+
+function silhouette(text){
+  const glyph=font.getPath(text,0,0,40,{kerning:true});
+  const box=glyph.getBoundingBox(), scale=H/(box.y2-box.y1);
+  if(!Number.isFinite(scale)||scale<=0)throw Error('The font cannot draw that word.');
+  const w=Math.ceil((box.x2-box.x1)*scale);
+  scratch.width=w;scratch.height=H;
+  raster.setTransform(scale,0,0,scale,-box.x1*scale,-box.y1*scale);
+  raster.fill(new Path2D(glyph.toPathData(4)));
+  const pixels=raster.getImageData(0,0,w,H).data;
+  return Array.from({length:H},(_,r)=>Array.from({length:w},(_,i)=>pixels[(r*w+i)*4+3]>110?1:0));
+}
+function svgProjection(id,mask,text){
+  const el=$(id), w=mask[0].length;
+  el.setAttribute('viewBox',`0 0 ${w} ${H}`);
+  el.setAttribute('aria-label',`${id==='shadow-a'?'Front':'Side'} projection: ${text}`);
+  const path=document.createElementNS(el.namespaceURI,'path');
+  path.setAttribute('fill','currentColor');
+  path.setAttribute('d',mask.flatMap((row,r)=>row.map((v,c)=>v?`M${c} ${r}h1v1h-1z`:'')).join(''));
+  el.replaceChildren(path);
+}
+function update(){
+  try{
+    const names=[word($('front').value),word($('side').value)];
+    const masks=names.map(silhouette);
+    const volume=intersect(...masks);
+    const views=proof(volume);
+    if(JSON.stringify(masks)!==JSON.stringify(views))throw Error('Projection does not match the lettering.');
+    labels=names;sculpture=volume;model=surface(volume);projected=views;
+    svgProjection('shadow-a',views[0],names[0]);svgProjection('shadow-b',views[1],names[1]);
+    $('status').textContent=`${names[0]} ↔ ${names[1]} · ${volume.count.toLocaleString()} occupied cells`;
+    requestView();
+  }catch(error){$('status').textContent=error.message+' Previous sculpture retained.';}
+}
+function paint(){
+  queued=0;
+  if(!sculpture)return;
+  const w=display.clientWidth,h=display.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  if(display.width!==Math.round(w*dpr)||display.height!==Math.round(h*dpr)){
+    display.width=Math.round(w*dpr);display.height=Math.round(h*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const gradient=ctx.createLinearGradient(0,0,w,h);
+  gradient.addColorStop(0,'#2f4639');gradient.addColorStop(1,'#18241e');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#4b6053';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=15;x<w;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,h);}
+  for(let y=15;y<h;y+=24){ctx.moveTo(0,y);ctx.lineTo(w,y);}
+  ctx.globalAlpha=.27;ctx.stroke();ctx.globalAlpha=1;
+  const deg=Number($('angle').value), a=deg*Math.PI/180,t=Math.sin(a*2)*.49;
+  $('angle-readout').textContent=`${String(deg).padStart(2,'0')}°`;
+  const c=Math.cos(a),s=Math.sin(a),tc=Math.cos(t),ts=Math.sin(t);
+  const sizeX=sculpture.x*c+sculpture.y*s;
+  const sizeY=sculpture.h*tc+(sculpture.x*s+sculpture.y*c)*ts;
+  const pixels=Math.min((w-34)/sizeX,(h-34)/sizeY);
+  const cx=w*.5,cy=h*.52;
+  const view=(x,y,z)=>[cx+(x*c+y*s)*pixels,cy-(z*tc+(-x*s+y*c)*ts)*pixels];
+  const facing=([x,y,z])=>x*s*tc-y*c*tc+z*ts;
+  const distance=([x,y,z])=>(-x*s+y*c)*tc-z*ts;
+  const sorted=model.filter(f=>facing(f.n)>1e-7).map(f=>[distance(f.center),f]).sort((a,b)=>b[0]-a[0]);
+  ctx.lineWidth=.44;
+  for(const [,f] of sorted){
+    ctx.beginPath();
+    f.points.forEach((v,i)=>{const [x,y]=view(...v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+    ctx.closePath();
+    ctx.fillStyle=ctx.strokeStyle=f.c;ctx.fill();ctx.stroke();
+  }
+}
+function requestView(){if(!queued)queued=requestAnimationFrame(paint);}
+$('words').addEventListener('submit',e=>{e.preventDefault();update();});
+$('angle').addEventListener('input',requestView);
+document.querySelectorAll('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
+  $('angle').value=button.dataset.angle;requestView();
+}));
+$('preset').addEventListener('click',()=>{$('front').value='STOCK';$('side').value='FOOL';update();});
+$('save').addEventListener('click',()=>{
+  if(!projected)return;
+  const url=URL.createObjectURL(new Blob([proofSheet(labels,projected)],{type:'image/svg+xml'}));
+  const a=document.createElement('a');a.href=url;a.download=labels.join('-').toLowerCase()+'-proof.svg';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
+new ResizeObserver(requestView).observe(display);
+update();
