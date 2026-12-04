@@ -12,7 +12,7 @@ try {
   console.log(JSON.stringify({
     white: header.White ?? 'White', black: header.Black ?? 'Black',
     frames: [{fen:moves[0].before, label:'Starting position'}, ...moves.map((m,i)=>({
-      fen:m.after, from:m.from, to:m.to, label:`${m.before.split(' ').at(-1)}${m.color==='w'?'.':'…'} ${m.san}`, ply:i+1
+      fen:m.after, from:m.from, to:m.to, cue:m.san.endsWith('#') ? 'mate' : m.san.endsWith('+') ? 'check' : m.captured ? 'capture' : 'move', label:`${m.before.split(' ').at(-1)}${m.color==='w'?'.':'…'} ${m.san}`, ply:i+1
     }))]
   }));
 } catch (err) {

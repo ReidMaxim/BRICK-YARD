@@ -6,6 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont
+from pacing import RATE, plan, write_track
 
 HERE = Path(__file__).resolve().parent
 FONT = "DejaVuSans.ttf"
@@ -78,6 +79,8 @@ def main():
     p.add_argument("--bottom", choices=("white","black"), default="white")
     p.add_argument("--title", default="THE QUICK RECAP")
     p.add_argument("--focus-ply", type=int, help="Hold this half-move longer; no engine judgment is implied.")
+    p.add_argument("--pace", choices=("steady","punchy"), default="steady")
+    p.add_argument("--sound", action="store_true", help="Add original synthesized board and tactical cues.")
     a = p.parse_args()
     if a.output.suffix.lower() != ".mp4" or a.output.exists():
         p.error("Output must be a new .mp4 file; existing files are not overwritten.")
@@ -87,17 +90,24 @@ def main():
         p.error("--focus-ply must identify a move in the game.")
     with TemporaryDirectory(prefix="clip-lab-") as temp:
         work = Path(temp)
+        starts, end = plan(frames, a.pace, a.focus_ply)
         playlist = ["ffconcat version 1.0"]
         for i, frame in enumerate(frames):
             filename = f"frame-{i:03d}.png"
             card(frame, data, a.bottom, a.title, a.focus_ply).save(work/filename)
-            duration = 1.5 if i in (0, len(frames)-1, a.focus_ply) else 0.65
+            duration = starts[i][1] / RATE
             playlist.extend([f"file {filename}", f"duration {duration}"])
         playlist.append(f"file {filename}")
         (work/"replay.txt").write_text("\n".join(playlist)+"\n")
-        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-n","-f","concat","-safe","1",
-                        "-i",str(work/"replay.txt"),"-vf","fps=30","-c:v","libx264","-threads","4",
-                        "-pix_fmt","yuv420p","-movflags","+faststart",str(a.output.resolve())],check=True)
+        command = ["ffmpeg","-hide_banner","-loglevel","error","-n","-f","concat","-safe","1",
+                   "-i",str(work/"replay.txt")]
+        if a.sound:
+            track = work/"board.wav"
+            write_track(track, frames, starts, end, a.focus_ply)
+            command += ["-i",str(track),"-c:a","aac","-b:a","96k"]
+        command += ["-t",f"{end / RATE:.6f}","-vf","fps=30","-c:v","libx264","-threads","4",
+                    "-pix_fmt","yuv420p","-movflags","+faststart",str(a.output.resolve())]
+        subprocess.run(command,check=True)
 
 if __name__ == "__main__":
     main()
