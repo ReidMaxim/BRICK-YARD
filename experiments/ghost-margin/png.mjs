@@ -85,14 +85,61 @@ async function scanlines(png){
   for(let row=0;row<png.height;row++)if(buf[row*stride]>4)throw Error('Unknown scanline filter.');
   return buf;
 }
+// Decode original bytes before changing any pixel: PNG filters depend on neighbors.
+function unfilterRGBA(src,width,height){
+  const stride=4*width+1, dst=new Uint8Array(src.length);
+  for(let y=0;y<height;y++){
+    const start=y*stride, filter=src[start];
+    for(let x=1;x<stride;x++){
+      const at=start+x, l=x>4?dst[at-4]:0, u=y?dst[at-stride]:0, ul=x>4&&y?dst[at-stride-4]:0;
+      let predict=0;
+      if(filter===1)predict=l;
+      if(filter===2)predict=u;
+      if(filter===3)predict=(l+u)>>1;
+      if(filter===4){
+        const p=l+u-ul, dl=Math.abs(p-l), du=Math.abs(p-u), dul=Math.abs(p-ul);
+        predict=dl<=du&&dl<=dul?l:du<=dul?u:ul;
+      }
+      dst[at]=src[at]+predict;
+    }
+  }
+  return dst;
+}
+function hiddenColors(raw,width,height,clear=false){
+  let count=0;
+  const stride=width*4+1;
+  for(let row=0;row<height;row++)for(let p=row*stride+1;p<(row+1)*stride;p+=4){
+    if(raw[p+3]===0&&(raw[p]||raw[p+1]||raw[p+2])){
+      count++;
+      if(clear)raw.fill(0,p,p+3);
+    }
+  }
+  return count;
+}
 export async function reconcile(input){
   const before=inspect(input);
   let a;
   try{a=await scanlines(before);}catch(e){throw Error('PNG data could not be validated: '+e.message);}
-  const rebuilt=assemble(chunk('IHDR',before.header),chunk('IDAT',zlibSync(a,{level:6})),chunk('IEND',new Uint8Array()));
+  const encode=scan=>assemble(chunk('IHDR',before.header),chunk('IDAT',zlibSync(scan,{level:6})),chunk('IEND',new Uint8Array()));
+  const rebuilt=encode(a);
   const after=inspect(rebuilt), b=await scanlines(after);
   if(!equal(a,b))throw Error('Round trip changed the scanlines.');
-  return {before:before.parts,after:after.parts,rebuilt,width:before.width,height:before.height,
+  let transparentColors=0, alphaCleared=null;
+  if(before.channels===4){
+    const raw=unfilterRGBA(a,before.width,before.height);
+    transparentColors=hiddenColors(raw,before.width,before.height);
+    if(transparentColors){
+      hiddenColors(raw,before.width,before.height,true);
+      const candidate=encode(raw);
+      // Keep the original format/size contract; do not offer an unverifiable output.
+      if(candidate.length<=maxBytes){
+        const decoded=await scanlines(inspect(candidate));
+        if(!equal(decoded,raw))throw Error('Transparent RGB export failed verification.');
+        alphaCleared=candidate;
+      }
+    }
+  }
+  return {before:before.parts,after:after.parts,rebuilt,transparentColors,alphaCleared,width:before.width,height:before.height,
     inputBytes:input.length,outputBytes:rebuilt.length,scanlineSha256:hex(a),inputSha256:hex(input),outputSha256:hex(rebuilt)};
 }
 export function sample(){

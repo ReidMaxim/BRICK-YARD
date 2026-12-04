@@ -40,3 +40,24 @@ test('rejects undersized, oversized and invalid filter streams',async()=>{
   await assert.rejects(reconcile(encoded(header,new Uint8Array(30))),/exceeds/);
   await assert.rejects(reconcile(encoded(header,Uint8Array.of(9,0,0,0))),/scanline filter/);
 });
+test('separate alpha cleanup handles all five filters and touches only alpha-zero RGB',async()=>{
+  const header=Uint8Array.of(0,0,0,3,0,0,0,5,8,6,0,0,0);
+  const rows=Array.from({length:5},(_,i)=>[i+11,18,56,0,12,i+77,241,1,255,77,i+99,255]);
+  // Encode known raw samples using independent predictor selection.
+  const raw=rows.flatMap(r=>[0,...r]);
+  const filtered=rows.flatMap((r,y)=>[y,...r.map((v,x)=>{
+    const a=r[x-4]??0,b=rows[y-1]?.[x]??0,c=rows[y-1]?.[x-4]??0;
+    const paeth=[a,b,c].sort((m,n)=>Math.abs(a+b-c-m)-Math.abs(a+b-c-n))[0];
+    return (v-[0,a,b,Math.floor((a+b)/2),paeth][y])&255;
+  })]);
+  const input=encoded(header,Uint8Array.from(filtered));
+  const r=await reconcile(input);
+  assert.equal(r.transparentColors,5);
+  assert.deepEqual(inflateSync(inspect(r.rebuilt).data),Buffer.from(filtered));
+  const expected=Buffer.from(raw);
+  for(let i=0;i<5;i++)expected.fill(0,i*13+1,i*13+4);
+  assert.deepEqual(inflateSync(inspect(r.alphaCleared).data),expected);
+  const second=await reconcile(r.alphaCleared);
+  assert.equal(second.transparentColors,0);
+  assert.equal(second.alphaCleared,null);
+});

@@ -18,6 +18,7 @@ const {chromium}=tool('playwright-core'), portable=process.env.GHOST_PORTABLE===
    const act=selector=>width===320?page.locator(selector).tap():page.locator(selector).click();
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('3 extra chunks removed'));
    assert.equal(await page.locator('#before .meta').count(),3);
+   assert.ok(!(await page.locator('#scrub').isVisible()));
    assert.equal(await page.locator('#after .meta').count(),0);
    await page.waitForFunction(()=>document.querySelector('img').naturalWidth===256);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -35,7 +36,14 @@ const {chromium}=tool('playwright-core'), portable=process.env.GHOST_PORTABLE===
    assert.deepEqual(report.after.map(p=>p.type),['IHDR','IDAT','IEND']);
    assert.equal(report.inputSha256,hash(await readFile(fixture)));
    assert.equal(report.outputSha256,hash(await readFile(await clean.path())));
-   if(width===1280&&process.env.GHOST_EXPORT)await clean.saveAs(process.env.GHOST_EXPORT);
+   assert.equal(report.transparentColors,196);
+   assert.equal(report.alphaCleared,undefined);
+   await page.waitForFunction(()=>document.querySelector('#alpha').textContent.includes('196 fully transparent pixels'));
+   const scrub=await download('#scrub','ghost-margin-alpha-cleared.png');
+   if(width===1280&&process.env.GHOST_EXPORT){
+    await clean.saveAs(process.env.GHOST_EXPORT);
+    await scrub.saveAs(process.env.GHOST_EXPORT+'.scrub.png');
+   }
    await page.locator('#file').setInputFiles({name:'wrong.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Choose a PNG'));
    assert.ok(await page.locator('#save').isDisabled());

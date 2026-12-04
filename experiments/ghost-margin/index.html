@@ -30,11 +30,12 @@ details{margin:12px 0}details code{font-size:.75rem;overflow-wrap:anywhere}summa
 <div class="workspace" id="workspace" hidden>
 <section class="card"><h2>Rebuilt image</h2><img id="preview" alt="Rebuilt local PNG preview">
 <p class="stamp" id="stamp"></p>
-<div class="actions"><button class="primary" id="save" type="button" disabled>Download rebuilt PNG</button><button id="receipt" type="button" disabled>Save proof · JSON</button></div></section>
+<p id="alpha" class="note"></p>
+<div class="actions"><button class="primary" id="save" type="button" disabled>Download rebuilt PNG</button><button id="receipt" type="button" disabled>Save proof · JSON</button><button id="scrub" type="button" hidden>Download with transparent RGB zeroed</button></div></section>
 <section class="card"><h2>Original chunks</h2><ul class="chunkbar" id="before"></ul>
 <h2>Rebuilt chunks</h2><ul class="chunkbar" id="after"></ul>
 <p class="note">Dashed packets were removed. Values and filenames are not shown. Size may change because the image stream is recompressed.</p>
 <details><summary>Evidence fingerprints</summary><p>Original file <code id="orig-hash"></code></p><p>Rebuilt file <code id="out-hash"></code></p><p>Matched scanlines <code id="scan-hash"></code></p></details></section>
 </div>
-<p class="note">Local only. Static 8-bit RGB/RGBA PNGs under 6 MB, up to 4 megapixels. Removing color profiles can affect appearance. Visible content and hidden data encoded in pixel values are unchanged. This is not an anonymizer or an evidence-preservation tool.</p>
+<p class="note">Local only. Static 8-bit RGB/RGBA PNGs under 6 MB, up to 4 megapixels. Removing color profiles can affect appearance. The default rebuild leaves all pixels untouched. The separate transparent-RGB export only zeros color under fully transparent pixels; other data may remain. This is not an anonymizer or an evidence-preservation tool.</p>
 </main><!-- BUNDLE --></body></html>
