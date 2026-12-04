@@ -1,0 +1,207 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fold Frequency · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;background:#142024;color:#f4efdf;--mint:#b9efdb;--orange:#efbe83;--muted:#b9cdc4;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:clamp(14px,4vw,44px)}
+h1{font:700 clamp(2.7rem,10vw,5.7rem)/.96 Georgia,serif;margin:.18em 0 .2em;letter-spacing:-.055em}
+p{margin:.45rem 0 .85rem}.strap{letter-spacing:.12em;color:var(--mint);font:700 .78rem/1.4 ui-monospace,monospace}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem}
+figure{margin:0}.card{border:1px solid #57726c;border-radius:.5rem;background:#1f302e;padding:.8rem;min-width:0}
+svg{width:100%;display:block;height:auto}figcaption,.note{color:var(--muted);font-size:.86rem}
+button,select,input{max-width:100%;font:inherit;min-height:44px;padding:.4rem .7rem;border:1px solid #77958a;border-radius:.35rem;color:#f4efdf;background:#293d37;cursor:pointer}
+button[aria-pressed=true]{background:var(--mint);color:#18352c;border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}.controls,.actions{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+.actions{margin-top:.8rem}.actions #save{grid-column:1/-1}
+#status{min-height:3.3rem;color:var(--mint);font-weight:650}#status[data-state=blocked]{color:var(--orange)}ul{list-style:none;padding:0}
+li{margin:.45rem 0;padding:.3rem .45rem;border-left:3px solid #788f84;background:#192824}.routes li:first-child{border-color:var(--orange)}.routes li:last-child{border-color:#91d7e8}
+.fold{fill:#70877b33;stroke:#58796b;stroke-width:1.9}.fold.active{fill:#a5dac68f;stroke:#e9faed}
+.crease{stroke:#637d72;stroke-dasharray:4 5;stroke-width:1.5}.title{fill:#20362b;font:700 15px ui-monospace,monospace}
+.bridge{stroke:#223d33;stroke-width:3.5;stroke-linecap:round}.ghost{stroke:#637b73;stroke-dasharray:3 4;stroke-width:1.5}
+.live-pad{fill:#153c30;stroke:#f1f5e6;stroke-width:1.5}.idle-pad{fill:#ccdbbd;stroke:#596e62;stroke-width:1.5}
+.pad-label{fill:#17352c;font:700 15px ui-monospace,monospace;paint-order:stroke;stroke:#d6e3c9;stroke-width:3.5}
+#workshop{margin-top:1rem}#workshop summary{color:var(--mint);cursor:pointer;font-weight:700}
+#workshop output{display:block;margin:.55rem 0;color:var(--mint)}
+#contact-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.55rem 0}
+#contact-editor fieldset{min-width:0;border:1px solid #57726c}
+.pair{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.2rem 0}.pair span{width:4.4rem}
+.choices{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+#start-picks label{display:inline-flex;gap:.25rem;margin-right:.65rem;align-items:center}
+@media(max-width:680px){.layout{grid-template-columns:1fr}}
+@media(max-width:410px){#contact-editor{grid-template-columns:1fr}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD · PAPER SWITCHBOARD</p><h1>Fold Frequency</h1>
+<p>Fold the corners to connect Amber and Blue to their destinations. If the routes touch, the messages get crossed.</p>
+<div class="layout">
+<figure class="card">
+<svg id="sheet" viewBox="0 0 432 432" role="img" aria-label="Paper routing board; use the four corner buttons to fold it">
+<rect x="16" y="16" width="400" height="400" rx="4" fill="#d6e3c9"/>
+<g id="creases"></g><g id="triangles"></g><g id="contacts"></g></svg>
+<figcaption>Solid bridge = connected pads. Dotted bridge = the other position. Equal letters share a line.</figcaption>
+</figure>
+<section class="card" aria-label="Switchboard controls">
+<label for="level">Puzzle </label><select id="level"></select>
+<p id="rule" class="note"></p>
+<p id="status" role="status"></p>
+<div class="controls" id="buttons"></div>
+<ul class="routes" aria-label="Dispatch routes"><li id="amber"></li><li id="blue"></li></ul>
+<div class="actions"><button id="undo" type="button">Undo fold</button><button id="reset" type="button">Restart puzzle</button><button id="save" type="button">Save crease pattern (.fold)</button></div>
+<p class="note">A→a and B→b must each connect without sharing a line. R and S are relay letters. This is a two-position folding model, not a physical signal circuit.</p>
+</section></div>
+<details class="card" id="workshop">
+<summary>Build a switchboard</summary>
+<p class="note">Choose what each corner connects when flat and folded. A playable board has exactly one good ending and needs at least two folds. Live relay is stricter: Amber must stay connected and never cross Blue.</p>
+<div class="choices"><label for="work-mode">Rule</label><select id="work-mode"><option value="dispatch">Dispatch</option><option value="live">Live relay</option></select><button id="copy-current" type="button">Copy the active puzzle</button></div>
+<div id="contact-editor"></div>
+<div id="start-picks" aria-label="Corners folded at the start"></div>
+<output id="proof-status" role="status"></output>
+<div class="choices"><button type="button" id="work-play" disabled>Play this board</button><button type="button" id="work-save" disabled>Save board (.json)</button>
+<label for="work-file">Open a saved board <input id="work-file" type="file" accept=".json,application/json"></label></div>
+<p class="note">Opening a board fills the workshop only. Save a playable board to give it to someone else; its answer is not stored in the file.</p>
+</details></main><script>
+/* WORKSHOP */
+/* DATA */
+const $=id=>document.getElementById(id), svg='http://www.w3.org/2000/svg';
+const xy=p=>p.map(v=>16+v*50);
+function shape(tag,attrs,text){
+  const node=document.createElementNS(svg,tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+  if(text)node.textContent=text;
+  return node;
+}
+function segment(a,b,cls){
+  const [x1,y1]=xy(a),[x2,y2]=xy(b);
+  return shape('line',{x1,y1,x2,y2,class:cls});
+}
+let level=0, mask=0, history=[];
+model.levels.forEach((item,i)=>$('level').append(new Option(item.label??`Dispatch ${i+1}`,i)));
+const labels=['Top left','Top right','Bottom left','Bottom right'];
+model.corners.forEach((name,i)=>{
+  const button=document.createElement('button');
+  button.type='button';button.id='fold-'+i;button.textContent=labels[i];button.onclick=()=>{
+    const current=model.levels[level], next=mask^(1<<i), trial=current.states[next];
+    if(current.mode==='live'&&(!trial.paths[0].length||trial.short)){
+      $('status').dataset.state='blocked';
+      $('status').textContent=trial.short?'Fold blocked: it would cross the signals.':'Fold blocked: it would disconnect Amber.';
+      return;
+    }
+    history.push(mask);mask=next;draw();
+  };$('buttons').append(button);
+  const geo=model.geometry[i];$('creases').append(segment(...geo.crease,'crease'));
+});
+function draw(){
+  const proof=model.levels[level], state=proof.states[mask], solid=[];
+  $('triangles').replaceChildren();$('contacts').replaceChildren();
+  model.geometry.forEach((geo,i)=>{
+    const pos=mask>>i&1, button=$('fold-'+i);
+    button.setAttribute('aria-pressed',String(!!pos));
+    $('triangles').append(shape('polygon',{points:geo.triangle[pos].map(p=>xy(p).join(',')).join(' '),class:'fold'+(pos?' active':'')}));
+    const apex=xy(geo.triangle[0][0]), direction=[i%2?-1:1,i>=2?-1:1];
+    $('triangles').append(shape('text',{x:apex[0]+direction[0]*13,y:apex[1]+direction[1]*13,class:'title','text-anchor':direction[0]<0?'end':'start','dominant-baseline':'central'},model.corners[i]));
+    for(const alt of [1-pos,pos]){
+      const pads=geo.pads[alt], active=alt===pos;
+      if(active)solid.push(segment(...pads,'bridge'));
+      if(!active)$('contacts').append(segment(...pads,'ghost'));
+      pads.forEach((p,k)=>{
+        const [cx,cy]=xy(p);
+        const pair=[shape('circle',{cx,cy,r:7,class:active?'live-pad':'idle-pad'}),
+          shape('text',{x:cx+11,y:cy+5,class:'pad-label'},proof.contacts[i][alt][k])];
+        if(active)solid.push(...pair);else $('contacts').append(...pair);
+      });
+    }
+  });
+  $('contacts').append(...solid);
+  $('rule').textContent=proof.mode==='live'?
+    `Amber must stay connected and separate after every fold. Folds used: ${history.length}. Best possible: ${proof.optimal}.`:'';
+  if(proof.mode!=='live'&&proof.label==='Workshop board')$('rule').textContent=
+    `Folds used: ${history.length}. Best possible: ${proof.optimal}.`;
+  $('rule').hidden=proof.mode!=='live'&&proof.label!=='Workshop board';
+  $('status').dataset.state=state.won?'won':state.short?'crossed':'routing';
+  $('status').textContent=state.won?'Both messages delivered.':state.short?'Crossed signals. Keep the two routes separate.':'Fold a corner to move its bridge.';
+  $('amber').textContent='Amber A→a: '+(state.paths[0].length?state.paths[0].join(' → '):'open');
+  $('blue').textContent='Blue B→b: '+(state.paths[1].length?state.paths[1].join(' → '):'open');
+  $('undo').disabled=!history.length;
+}
+function reset(){history=[];mask=model.levels[level].start??0;draw();}
+$('level').onchange=()=>{level=Number($('level').value);reset();};
+$('reset').onclick=reset;$('undo').onclick=()=>{if(history.length){mask=history.pop();draw();}};
+$('save').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(model.crease,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='fold-frequency.fold';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+const work=foldWorkshop, live=model.levels.at(-1), workshopIndex=model.levels.length;
+const editors=[], startFields=[];
+let ready,workRevision=0;
+for(let i=0;i<4;i++){
+  const field=document.createElement('fieldset'),legend=document.createElement('legend');
+  legend.textContent=labels[i];field.append(legend);
+  const pairings=[];
+  for(let side=0;side<2;side++){
+    const row=document.createElement('div'),label=document.createElement('span'),pair=[];
+    row.className='pair';label.textContent=side?'Folded':'Flat';row.append(label);
+    for(let pad=0;pad<2;pad++){
+      const pick=document.createElement('select');
+      pick.id=`contact-${i}-${side}-${pad}`;
+      pick.setAttribute('aria-label',`${labels[i]}, ${label.textContent.toLowerCase()}, pad ${pad+1}`);
+      work.nets.forEach(n=>pick.append(new Option(n,n)));
+      pick.onchange=()=>{workRevision++;checkWork();};row.append(pick);pair.push(pick);
+    }
+    field.append(row);pairings.push(pair);
+  }
+  editors.push(pairings);$('contact-editor').append(field);
+  const l=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.id='start-'+i;c.onchange=()=>{workRevision++;checkWork();};l.append(c,`Start ${model.corners[i]} folded`);
+  startFields.push(c);$('start-picks').append(l);
+}
+function workCandidate(){
+  return {format:work.format,mode:$('work-mode').value,
+    contacts:editors.map(positions=>positions.map(pair=>pair.map(x=>x.value))),
+    start:startFields.reduce((m,c,i)=>m|(c.checked?1<<i:0),0)};
+}
+function checkWork(){
+  ready=undefined;
+  try{
+    ready=work.verify(workCandidate());
+    const extra=ready.mode==='live'&&ready.optimal>ready.direct?' Amber needs a temporary detour.':'';
+    $('proof-status').textContent=`Playable: one ending, at least ${ready.optimal} folds.${extra}`;
+  }catch(e){$('proof-status').textContent=e.message;}
+  $('work-play').disabled=$('work-save').disabled=!ready;
+}
+function fillWorkshop(board){
+  $('work-mode').value=board.mode==='live'?'live':'dispatch';
+  editors.forEach((two,i)=>two.forEach((pair,j)=>pair.forEach((el,k)=>{el.value=board.contacts[i][j][k];})));
+  startFields.forEach((e,i)=>{e.checked=Boolean((board.start??0)>>i&1);});
+  checkWork();
+}
+$('work-mode').onchange=()=>{workRevision++;checkWork();};
+$('copy-current').onclick=()=>{workRevision++;fillWorkshop(model.levels[level]);};
+$('work-play').onclick=()=>{
+  if(!ready)return;
+  model.levels[workshopIndex]={...ready,label:'Workshop board'};
+  if($('level').options.length===workshopIndex)$('level').append(new Option('Workshop board',workshopIndex));
+  level=workshopIndex;$('level').value=String(level);reset();
+  $('level').focus();
+};
+$('work-save').onclick=()=>{
+  if(!ready)return;
+  const url=URL.createObjectURL(new Blob([work.write(ready)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='fold-frequency-board.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+$('work-file').onchange=async()=>{
+  const file=$('work-file').files[0];$('work-file').value='';
+  if(!file)return;
+  const rev=++workRevision;
+  try{
+    if(file.size>work.limit)throw Error('Keep a workshop board file under 2 KB.');
+    const opened=work.read(await file.text());
+    if(rev===workRevision)fillWorkshop(opened);
+  }catch(e){
+    if(rev===workRevision){
+      checkWork();
+      $('proof-status').textContent=e.message+' Workshop unchanged.';
+    }
+  }
+};
+fillWorkshop(live);draw();
+</script></body></html>
