@@ -44,3 +44,25 @@ PLAYWRIGHT_TOOL_DIR="$scratch" GHOST_EXPORT="$scratch/rebuilt.png" \
   node checks/chromium.cjs ghost-margin-offline.html "$scratch/fixture.png"
 python3 checks/verify_alpha.py "$scratch/fixture.png" "$scratch/rebuilt.png" "$scratch/rebuilt.png.scrub.png"
 ```
+
+## Compare two files
+
+Select an **Original** and a **Copy**, or start with **Compare fictional twins**. The twin previews look alike, but the local comparison finds a 616-pixel X under zero alpha and a changed comment without displaying the comment. This is useful for checking what a PNG optimizer, editor or exporter actually changed. For example, compare an original to the default rebuild, then to the explicit transparent-RGB export.
+
+- Files are compared at decoded, unassociated RGB/RGBA sample level. A coordinate is hidden-only if both alpha values are zero; a coordinate counts as potentially visible if either alpha is nonzero and the samples differ. RGB is treated as alpha 255. There is no registration or resampling, so different image dimensions have no per-pixel verdict. The map groups large images into at most 96×96 display cells.
+- Extra chunk comparison reports changed stored payloads grouped by type, including added/removed chunks and different bytes of equal length. It does not interpret metadata values, compare formatting across types, or certify equivalent rendering. Common rendering-related changes carry a warning. The compressed-stream indicator compares concatenated IDAT bytes; it ignores changes to IDAT boundaries only.
+- The separate comparison JSON includes counts, dimensions, changed chunk types and status flags. It contains no filenames, digests, metadata values, or pixel locations. It does not verify authenticity or certify anonymization. The original rebuild receipt still includes hashes by design.
+- The comparison reuses the existing pinned fflate and noble-hashes bundle; no dependency or network changes. Eight Node checks pass. In offline Chromium (320/1280 CSS px), the twin sample and an independent 31×19 input/scrub comparison reported 616 and 196 hidden-only changes respectively, with zero potentially visible changes. Both widths exported the counts-only JSON and reset on invalid input. Pillow independently confirmed the 616 synthetic hidden-only changes and different comments, and validated the existing rebuild/scrub exports. No real-device Safari test.
+
+Reproduce the synthetic pair cross-check (requires Pillow):
+
+```sh
+scratch=$(mktemp -d)
+node --input-type=module - "$scratch" <<'JS'
+import {specimenPair} from './png.mjs';
+import {writeFile} from 'node:fs/promises';
+for (const [i,bytes] of (await specimenPair()).entries())
+  await writeFile(process.argv[2] + '/twin' + i + '.png', bytes);
+JS
+python3 checks/verify_twins.py "$scratch"
+```

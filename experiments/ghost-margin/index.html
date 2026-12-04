@@ -18,6 +18,10 @@ button.primary{background:var(--cyan);color:#112722;font-weight:700}button:disab
 .tile{border:1px solid var(--line);padding:.45rem;min-width:61px;border-radius:4px;text-align:center;background:#253d4c}
 .tile small{display:block;font-size:.64rem;color:#cfdee4}.tile.meta{border:1px dashed #d98160;color:var(--coral);background:#442e2c}
 .tile.pixel{color:var(--cyan)}.stamp{color:var(--cyan);font-weight:720}.note{font-size:.9rem;margin-bottom:.65rem}
+#compare-map{display:block;width:min(100%,384px);max-height:270px;object-fit:contain;image-rendering:pixelated;background:#14202a}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair figure{margin:0}.pair img{width:100%;max-height:160px;object-fit:contain;background:#14202a}
+#compare-work{margin-top:16px}
 details{margin:12px 0}details code{font-size:.75rem;overflow-wrap:anywhere}summary{cursor:pointer}
 [hidden]{display:none!important}
 @media(max-width:690px){.workspace{grid-template-columns:1fr}}
@@ -37,5 +41,21 @@ details{margin:12px 0}details code{font-size:.75rem;overflow-wrap:anywhere}summa
 <p class="note">Dashed packets were removed. Values and filenames are not shown. Size may change because the image stream is recompressed.</p>
 <details><summary>Evidence fingerprints</summary><p>Original file <code id="orig-hash"></code></p><p>Rebuilt file <code id="out-hash"></code></p><p>Matched scanlines <code id="scan-hash"></code></p></details></section>
 </div>
+
+<section class="card" id="compare-work" aria-labelledby="compare-heading">
+<h2 id="compare-heading">What changed between two PNGs?</h2>
+<p class="note">Compare an original against an export, or try two fictional specimens. The bench compares decoded pixels and detects changed extra packets without displaying their values.</p>
+<div class="actions"><label class="field" for="left">Original<input id="left" type="file" accept="image/png,.png"></label>
+<label class="field" for="right">Copy<input id="right" type="file" accept="image/png,.png"></label>
+<button id="twins" type="button">Compare fictional twins</button></div>
+<p id="compare-status" role="status">Choose two files to compare.</p>
+<div id="compare-result" hidden>
+<div class="pair"><figure><img id="compare-a" alt="Original comparison image"><figcaption>Original</figcaption></figure>
+<figure><img id="compare-b" alt="Copy comparison image"><figcaption>Copy</figcaption></figure></div>
+<ul id="compare-counts"></ul>
+<canvas id="compare-map" aria-label="Locations of changed pixel samples" role="img"></canvas>
+<p class="note" id="compare-legend">Mint = RGB changed where both pixels are fully transparent. Coral = changed samples where at least one pixel can be seen. White = both in a cell. Large images are grouped into cells.</p>
+<button type="button" id="compare-save">Save counts only · JSON</button></div>
+</section>
 <p class="note">Local only. Static 8-bit RGB/RGBA PNGs under 6 MB, up to 4 megapixels. Removing color profiles can affect appearance. The default rebuild leaves all pixels untouched. The separate transparent-RGB export only zeros color under fully transparent pixels; other data may remain. This is not an anonymizer or an evidence-preservation tool.</p>
 </main><!-- BUNDLE --></body></html>

@@ -50,8 +50,27 @@ const {chromium}=tool('playwright-core'), portable=process.env.GHOST_PORTABLE===
    assert.ok(!(await page.locator('#workspace').isVisible()));
    await act('#example');
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('3 extra chunks removed'));
+   await act("#twins");
+   await page.waitForFunction(()=>document.querySelector("#compare-counts").textContent.includes("616 changes only under zero alpha"));
+   await page.waitForFunction(()=>document.querySelector("#compare-a").naturalWidth===256);
+   assert.ok(await page.locator("#compare-map").isVisible());
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   const certificate=await download("#compare-save","ghost-margin-comparison.json");
+   const counts=JSON.parse(await readFile(await certificate.path(),"utf8"));
+   assert.equal(counts.visibleChanged,0);assert.equal(counts.hiddenOnlyChanged,616);
+   assert.deepEqual(counts.changedAncillaryTypes,["tEXt"]);
+   assert.deepEqual(Object.keys(counts).sort(),["schema","identicalFile","imageStreamChanged","leftSize","rightSize","colorModeChanged","changedAncillaryTypes","renderingHintsChanged","visibleChanged","hiddenOnlyChanged"].sort());
+   await page.locator("#left").setInputFiles(fixture);
+   await page.waitForFunction(()=>document.querySelector("#compare-status").textContent.includes("Choose both PNGs"));
+   await page.locator("#right").setInputFiles(await scrub.path());
+   await page.waitForFunction(()=>document.querySelector("#compare-counts").textContent.includes("196 changes only under zero alpha"));
+   assert.match(await page.locator("#compare-counts").textContent(),/0 changes where either pixel is visible/);
+   if(width===1280&&process.env.GHOST_COMPARE_SCREENSHOT)await page.locator("#compare-work").screenshot({path:process.env.GHOST_COMPARE_SCREENSHOT});
+   await page.locator("#right").setInputFiles({name:"wrong.png",mimeType:"image/png",buffer:Buffer.from("invalid")});
+   await page.waitForFunction(()=>document.querySelector("#compare-status").textContent.includes("Choose a PNG"));
+   assert.ok(!(await page.locator("#compare-result").isVisible()));
    assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
-   console.log('PASS',width,'px: sample, real RGBA input, both exports, invalid reset, no requests');
+   console.log('PASS',width,'px: sample, real RGBA input, both exports, twin and user-supplied diffs, counts receipt, invalid reset, no requests');
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

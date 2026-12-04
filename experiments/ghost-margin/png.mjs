@@ -30,7 +30,7 @@ export const assemble=(...parts)=>concat([sig,...parts]);
 export function inspect(bytes){
   if(!(bytes instanceof Uint8Array)||bytes.length>maxBytes||!equal(sig,bytes.subarray(0,8)))
     throw Error('Choose a PNG under 6 MB.');
-  const parts=[], idat=[];let header=null,afterData=false,end=false;
+  const parts=[], idat=[], extras=[];let header=null,afterData=false,end=false;
   const d=view(bytes);
   for(let at=8;at<bytes.length;){
     if(end||parts.length>=1000||at+12>bytes.length)throw Error('Unexpected bytes after IEND or invalid chunk bounds.');
@@ -54,6 +54,7 @@ export function inspect(bytes){
       if(idat.length)afterData=true;
       if(['acTL','fcTL','fdAT','tRNS'].includes(kind)||kind[0]===kind[0].toUpperCase())
         throw Error('Only static, non-paletted RGB/RGBA PNGs without tRNS are supported.');
+      extras.push({type:kind,payload});
     }
     parts.push({type:kind,bytes:len});
     at=next;
@@ -65,7 +66,7 @@ export function inspect(bytes){
     throw Error('Use at most 4 megapixels and 6,000 pixels per side.');
   if(header[8]!==8||!channels||header.subarray(10).some(Boolean))
     throw Error('Only 8-bit, non-interlaced RGB/RGBA PNGs are supported.');
-  return {width,height,channels,header,parts,data:concat(idat)};
+  return {width,height,channels,header,parts,extras,data:concat(idat)};
 }
 async function scanlines(png){
   if(typeof DecompressionStream!=='function')throw Error('This browser does not support local PNG decompression.');
@@ -86,12 +87,12 @@ async function scanlines(png){
   return buf;
 }
 // Decode original bytes before changing any pixel: PNG filters depend on neighbors.
-function unfilterRGBA(src,width,height){
-  const stride=4*width+1, dst=new Uint8Array(src.length);
+function unfilter(src,width,height,channels){
+  const stride=channels*width+1, dst=new Uint8Array(src.length);
   for(let y=0;y<height;y++){
     const start=y*stride, filter=src[start];
     for(let x=1;x<stride;x++){
-      const at=start+x, l=x>4?dst[at-4]:0, u=y?dst[at-stride]:0, ul=x>4&&y?dst[at-stride-4]:0;
+      const at=start+x, l=x>channels?dst[at-channels]:0, u=y?dst[at-stride]:0, ul=x>channels&&y?dst[at-stride-channels]:0;
       let predict=0;
       if(filter===1)predict=l;
       if(filter===2)predict=u;
@@ -126,7 +127,7 @@ export async function reconcile(input){
   if(!equal(a,b))throw Error('Round trip changed the scanlines.');
   let transparentColors=0, alphaCleared=null;
   if(before.channels===4){
-    const raw=unfilterRGBA(a,before.width,before.height);
+    const raw=unfilter(a,before.width,before.height,4);
     transparentColors=hiddenColors(raw,before.width,before.height);
     if(transparentColors){
       hiddenColors(raw,before.width,before.height,true);
@@ -161,4 +162,48 @@ export function sample(){
     chunk('tEXt',enc.encode('Comment\0Synthetic workshop example. No real location or person.')),
     chunk('iTXt',enc.encode('Description\0\0\0\0\0Fictional transit station 04')),
     chunk('IDAT',zlibSync(scan,{level:1})),chunk('IEND',new Uint8Array()));
+}
+
+const renderingHints=new Set(['gAMA','cHRM','sRGB','iCCP','cICP','mDCv','cLLi','sBIT','bKGD','pHYs','eXIf','oFFs','sCAL']);
+export async function compare(left,right){
+  const a=inspect(left),b=inspect(right);
+  const [scanA,scanB]=await Promise.all([scanlines(a),scanlines(b)]);
+  const extraTypes=[...new Set([...a.extras,...b.extras].map(x=>x.type))].filter(type=>{
+    const x=a.extras.filter(e=>e.type===type), y=b.extras.filter(e=>e.type===type);
+    return x.length!==y.length||x.some((e,i)=>!equal(e.payload,y[i].payload));
+  }).sort();
+  const report={identicalFile:equal(left,right),imageStreamChanged:!equal(a.data,b.data),
+    leftSize:[a.width,a.height],rightSize:[b.width,b.height],colorModeChanged:a.channels!==b.channels,
+    changedAncillaryTypes:extraTypes,renderingHintsChanged:extraTypes.filter(t=>renderingHints.has(t)),
+    gridWidth:0,gridHeight:0,map:null,visibleChanged:null,hiddenOnlyChanged:null};
+  if(a.width!==b.width||a.height!==b.height)return report;
+  const x=unfilter(scanA,a.width,a.height,a.channels), y=unfilter(scanB,b.width,b.height,b.channels);
+  const w=Math.min(a.width,96),h=Math.min(a.height,96),map=new Uint8Array(w*h);
+  const strideA=a.width*a.channels+1,strideB=b.width*b.channels+1;
+  let visible=0,hidden=0;
+  for(let row=0;row<a.height;row++)for(let col=0;col<a.width;col++){
+    const i=row*strideA+1+col*a.channels, j=row*strideB+1+col*b.channels;
+    const alpha=a.channels===4?x[i+3]:255, beta=b.channels===4?y[j+3]:255;
+    if(alpha===beta&&x[i]===y[j]&&x[i+1]===y[j+1]&&x[i+2]===y[j+2])continue;
+    const k=Math.floor(row*h/a.height)*w+Math.floor(col*w/a.width);
+    if(alpha===0&&beta===0){hidden++;map[k]|=1;}
+    else{visible++;map[k]|=2;}
+  }
+  return {...report,gridWidth:w,gridHeight:h,map,visibleChanged:visible,hiddenOnlyChanged:hidden};
+}
+
+// Two reproducible specimens with identical visible samples. The second has a
+// different comment and a synthetic X under zero alpha in a clear window.
+export async function specimenPair(){
+  const p=inspect(sample()), source=await scanlines(p);
+  const header=p.header.slice();header[9]=6;
+  const a=new Uint8Array((p.width*4+1)*p.height),b=a.slice();
+  for(let y=0;y<p.height;y++)for(let x=0;x<p.width;x++){
+    const i=y*(p.width*3+1)+1+3*x,j=y*(p.width*4+1)+1+4*x;
+    if(x>=8&&x<72&&y>=16&&y<80){
+      if(Math.abs((x-8)-(y-16))<3||Math.abs((x-8)+(y-16)-63)<3)b.set([121,242,166],j);
+    }else{const pixel=[...source.subarray(i,i+3),255];a.set(pixel,j);b.set(pixel,j);}
+  }
+  return [a,b].map((raw,i)=>assemble(chunk('IHDR',header),chunk('tEXt',enc.encode('Comment\0Fictional specimen '+(i?'B':'A'))),
+    chunk('IDAT',zlibSync(raw,{level:i?6:1})),chunk('IEND',new Uint8Array())));
 }
