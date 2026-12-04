@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
+const lib = read('./node_modules/fastnoise-lite/FastNoiseLite.js').replace('export default class FastNoiseLite', 'class FastNoiseLite');
+const core = read('./block.mjs').replace(/^import .+\n/,'').replace(/^export /gm,'');
+const app = read('./app.mjs').replace(/^import .+\n/,'');
+const safe = [lib,core,app].join('\n;\n').replace(/<\/script/gi,'<\\/script');
+const tag = '<script type="module" src="./app.mjs"></script>';
+const template = read('./index.html');
+if (!template.includes(tag)) throw new Error('Missing app script tag');
+const html = template.replace(tag,()=>`<script type="module">\n${safe}\n</script>`);
+writeFileSync(new URL('./block-dial-offline.html',import.meta.url),html);
