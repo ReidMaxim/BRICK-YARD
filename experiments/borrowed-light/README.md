@@ -43,3 +43,20 @@ python check_pixels.py "$destination/demo"
 ```
 
 No real iPhone, pigment sample or spectrophotometer was used.
+
+## Does a real chip set contain the same effect?
+
+A follow-up screened Federico Borghesi's [Nix Spectro 2, Munsell Scans, v1](https://doi.org/10.17632/d22gx2xgg7.1), published 2026-09-17 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This is an external measured dataset, separate from the generated moth spectra. The source CSV is not bundled. The script only processes the 31 fractional reflectance columns and manual chip code, not the scanner IDs or other metadata. It averages five measurements per chip, interpolates 400–700 nm via a linear basis, and normalizes on that band for each lamp. No extrapolation into unmeasured wavelengths. Cutoffs below are screening criteria, not claims about human perception.
+
+- 436 measured chips, 94,830 unordered pairs, 19 pairs within ΔE00 1.00 under D65.
+- **None** of those pairs reach ΔE00 5.00 under either Illuminant A or FL11.
+- The strongest qualifying daylight near-match under the warm bulb is **10R3/1 versus 7.5R3/1**: modeled mean ΔE00 0.806 in daylight and 1.700 under A. Across the 25 repeat combinations that pair ranged 0.729–0.863 under D65 and 1.635–1.764 under A.
+- The strongest under FL11 is **5YR5/1 versus 7.5YR5/1**: mean daylight 1.000 (just below the cutoff before rounding), and just 1.378 under FL11. Some repeats already exceeded the daylight cutoff.
+
+This does not rule out physical metamers, but this atlas did not produce a strong reveal. Do not treat the synthetic moth as a tested paint recipe. Save the source's `Quantitative Database.csv` from the DOI above, then run:
+
+```sh
+python scan_measured.py "/path/to/Quantitative Database.csv"
+```
+
+The scan verifies the source SHA-256 and enumerates every distinct chip pair; it also checks the range across repeats for the best pair and any candidates meeting the thresholds.
