@@ -45,3 +45,20 @@ From this directory after installing both lockfiles, run `node build-browser.mjs
 The optional build uses [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT), only at build time. It embeds verified notice files for packaged runtime code, refuses missing notices, and adds no runtime network dependency. User audio is decoded in memory. As in the original demo, the browser sets supported audio formats; the CLI remains 16-bit PCM WAV only.
 
 In offline Chromium at 320 and 1280 CSS pixels, the full demo STL matched CLI bytes exactly, two digs produced a valid shorter six-band download, reset restored the full model, a local 1.5-second WAV produced two bands, and the original no-press bundle still opened. Real-device Safari and physical printing remain untested.
+
+### WebKit smoke test
+
+The separate browser check passed against Linux WebKit 26.0 at 320 CSS pixels (emulated touch) and 1280 CSS pixels. The test opens both generated HTML files directly, blocks HTTP(S), compares the full download byte-for-byte with the CLI file, and checks the six- and two-band binary STL footprints (96 × 36 and 96 × 12 mm). It also checks reset and Web Audio's requested start and duration for demo and imported WAV layers, with 1 ms tolerance for decoder resampling. It does not measure actual audio output or run on an iPhone.
+
+To reproduce after building both bundles, from this directory on a host with [Playwright WebKit system dependencies](https://playwright.dev/docs/browsers#install-system-dependencies):
+
+```sh
+scratch=$(mktemp -d)
+npm install --prefix "$scratch" --ignore-scripts --no-audit --no-fund --save-exact playwright-core@1.58.2
+export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
+"$scratch/node_modules/.bin/playwright-core" install webkit
+node cli.mjs --demo "$scratch/reference.stl"
+PLAYWRIGHT_TOOL_DIR="$scratch" node checks/webkit-smoke.mjs .. "$scratch/reference.stl"
+```
+
+Playwright is a test-only tool, not a project dependency.
