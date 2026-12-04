@@ -1,3 +1,4 @@
+import {fitPicture,quantize,makeDeck} from './make.mjs';
 import {scan} from './scan.mjs';
 import {sameSet,reconstruct,pbm} from './recover.mjs';
 const $=id=>document.getElementById(id);
@@ -83,3 +84,49 @@ $('clear').onclick=()=>{cards=new Map();selected=new Set();$('scan-note').textCo
 $('save').onclick=()=>{if(recovered)save(pbm(recovered),'paper-raid-recovered.pbm','image/x-portable-bitmap');};
 $('png').onclick=()=>{if(recovered)$('preview').toBlob(blob=>save(blob,'paper-raid-recovered.png','image/png'),'image/png');};
 deck();render();
+
+let picture,luma,created,artRevision=0;
+const asPng=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('PNG export failed.')),'image/png'));
+function setCreated(value){
+  created=value;
+  $('try-own').disabled=$('sheet').disabled=!value;
+  $('own-cards').replaceChildren(...(value?.cards.map((blob,i)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=`Card ${i+1} PNG`;
+    b.onclick=()=>save(blob,`paper-raid-card-${i+1}.png`);return b;
+  })??[]));
+}
+function updateArt(){
+  artRevision++;
+  setCreated(undefined);
+  if(luma)picture=quantize(luma,Number($('cutoff').value),$('source-preview'));
+}
+$('art').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';
+  if(!file)return;
+  let rev=++artRevision;
+  picture=luma=undefined;setCreated(undefined);
+  $('art-controls').hidden=true;$('art-note').textContent='Opening your image locally…';
+  try{
+    const result=await fitPicture(file);
+    if(rev!==artRevision)return;
+    luma=result;updateArt();$('art-controls').hidden=false;
+    $('art-note').textContent='Adjust the threshold, then turn these exact pixels into five cards.';
+  }catch(e){if(rev===artRevision)$('art-note').textContent=e.message;}
+};
+$('cutoff').oninput=()=>{
+  updateArt();$('art-note').textContent='Threshold changed. Generate a new set to store these pixels.';
+};
+$('make').onclick=async()=>{
+  if(!picture)return;
+  const rev=++artRevision;setCreated(undefined);
+  $('art-note').textContent='Writing five QR fragments…';
+  try{
+    const result=await makeDeck(picture);
+    const value={cards:await Promise.all(result.cards.map(asPng)),sheet:await asPng(result.sheet)};
+    if(rev!==artRevision)return;
+    setCreated(value);
+    $('art-note').textContent='Deck ready. Download or test the actual QR cards. Any three can restore this preview.';
+  }catch(e){if(rev===artRevision)$('art-note').textContent=e.message;}
+};
+$('try-own').onclick=()=>{if(created)add(created.cards,true);};
+$('sheet').onclick=()=>{if(created)save(created.sheet,'paper-raid-print-sheet.png');};

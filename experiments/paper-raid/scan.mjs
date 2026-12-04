@@ -19,13 +19,16 @@ function dimensions(bytes){
       at+=len;
     }
   }
-  throw Error('Choose a PNG or JPEG with one readable card.');
+  throw Error('Choose a PNG or JPEG image.');
+}
+export async function readImage(blob){
+  if(blob.size>8_000_000)throw Error('Each image must be under 8 MB.');
+  const bytes=new Uint8Array(await blob.arrayBuffer()),[w,h,mime]=dimensions(bytes);
+  if(!w||!h||w*h>16_000_000)throw Error('Each image must be at most 16 megapixels.');
+  return createImageBitmap(new Blob([bytes],{type:mime}));
 }
 export async function scan(blob){
-  if(blob.size>8_000_000)throw Error('Each card image must be under 8 MB.');
-  const bytes=new Uint8Array(await blob.arrayBuffer()),[w,h,mime]=dimensions(bytes);
-  if(!w||!h||w*h>16_000_000)throw Error('Each card image must be at most 16 megapixels.');
-  const bitmap=await createImageBitmap(new Blob([bytes],{type:mime}));
+  const bitmap=await readImage(blob);
   try{
     const factor=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
     const canvas=document.createElement('canvas');

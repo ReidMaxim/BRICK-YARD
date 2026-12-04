@@ -62,9 +62,43 @@ const {chromium}=tool('playwright-core'),portable=process.env.PRA_PORTABLE==='1'
    assert.ok(await page.locator('#save').isDisabled());
    await act('#clear');
    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('0 of 5'));
+   await page.locator('#art').setInputFiles(join(fixtures,'own-art.png'));
+   await page.locator('#make').waitFor({state:'visible'});
+   await page.locator('#cutoff').fill('95');
+   await act('#make');
+   await page.waitForFunction(()=>!document.querySelector('#try-own').disabled);
+   await page.locator('#cutoff').fill('150');
+   assert.ok(await page.locator('#try-own').isDisabled());
+   await act('#make');
+   await page.waitForFunction(()=>!document.querySelector('#try-own').disabled);
+   const outputDir=join(fixtures,'maker-'+width);
+   const fs=require('node:fs/promises');await fs.mkdir(outputDir,{recursive:true});
+   const sheet=await readDownload('paper-raid-print-sheet.png','#sheet');
+   await fs.writeFile(join(outputDir,'sheet.png'),sheet);
+   for(let i=1;i<=5;i++){
+    const name=`paper-raid-card-${i}.png`;
+    const bytes=await readDownload(name,`#own-cards button:nth-child(${i})`);
+    await fs.writeFile(join(outputDir,name),bytes);
+   }
+   await act('#try-own');await verified(5);
+   const ownExpected=await fs.readFile(join(fixtures,'own-art-expected.pbm'));
+   for(let mask=0;mask<32;mask++){
+    if(mask.toString(2).replaceAll('0','').length!==3)continue;
+    for(let i=1;i<=5;i++)await page.locator('#card-'+i).setChecked(Boolean(mask&(1<<(i-1))));
+    await verified(3);
+    assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+   }
+   // Clear and restore using individually exported PNGs through the file picker.
+   await act('#clear');
+   await page.locator('#files').setInputFiles([2,4,5].map(i=>join(outputDir,`paper-raid-card-${i}.png`)));
+   await verified(3);
+   assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+   if(width===1280){
+    await page.screenshot({path:join(fixtures,'Paper-RAID-Maker.png'),fullPage:true});
+   }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
-   console.log(`PASS ${width}px: 10 exact PBMs, SHA gate, alternate JPEG decode, duplicate/mixed rejection, no requests`);
+   console.log(`PASS ${width}px: 20 exact three-card PBMs, PNG reimport, threshold invalidation, SHA gate, mixed/duplicate rejection, no requests`);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

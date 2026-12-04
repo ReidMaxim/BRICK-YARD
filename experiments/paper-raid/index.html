@@ -14,13 +14,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 #deck{display:flex;flex-direction:column;gap:.38rem;margin-top:.75rem}.shard{display:flex;align-items:center;gap:.6rem;min-height:43px;background:#192c27;border:1px solid #54756a;padding:.55rem;border-radius:.3rem}
 .shard input{width:19px;height:19px}.shard span{color:var(--mint);font:700 .85rem ui-monospace,monospace}.shard small{color:#d1d9c9}.shard.missing{opacity:.5}
 #status{color:var(--mint);min-height:2.9rem;overflow-wrap:anywhere}#status.error{color:var(--amber)}
-#preview{width:100%;max-height:280px;object-fit:contain;image-rendering:pixelated;background:#122720;border:1px solid #6a9280}
+#preview,#source-preview{width:100%;max-height:280px;object-fit:contain;image-rendering:pixelated;background:#122720;border:1px solid #6a9280}
 #empty{display:grid;place-items:center;background:repeating-linear-gradient(135deg,#192b27,#192b27 7px,#1e322c 7px,#1e322c 14px);border:1px dashed #6a9280;min-height:145px;color:#bedacc;padding:1rem;text-align:center}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#source-preview{display:block;max-width:194px;margin:.5rem 0}.actions+.actions{margin-top:.5rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:660px){.layout{grid-template-columns:1fr}}
 </style></head><body><main>
 <p class="strap">BRICK//YARD / PAPER ARCHIVE</p><h1>Paper RAID</h1>
-<p>Recover a picture from any three of its five cards. Load the sample, take two cards out of the set, and see whether the remaining ones still restore the picture.</p>
+<p>Make a five-card backup of your own artwork, or try the sample. Recover a picture from any three of its five cards. Load the sample, take two cards out of the set, and see whether the remaining ones still restore the picture.</p>
+<section class="card" aria-labelledby="make-title"><h2 id="make-title">Make your own deck</h2>
+<label class="native" for="art">Open an image (PNG/JPEG, up to 8 MB) <input class="native" id="art" type="file" accept="image/png,image/jpeg"></label>
+<p id="art-note" class="note" role="status">Bold black-and-white art works best. Your image becomes a 64 × 64 print.</p>
+<div id="art-controls" hidden>
+<label for="cutoff">Black/white threshold</label> <input id="cutoff" type="range" min="1" max="255" value="150">
+<canvas id="source-preview" width="64" height="64" role="img" aria-label="Your 64 by 64 monochrome picture"></canvas>
+<div class="actions"><button class="primary" id="make" type="button">Make five QR cards</button><button id="try-own" type="button" disabled>Test my five cards</button><button id="sheet" type="button" disabled>Download print sheet (PNG)</button></div>
+<div class="actions" id="own-cards" aria-label="Download individual cards"></div>
+</div></section>
 <div class="layout">
 <section class="card"><h2>Read the deck</h2>
 <div class="actions"><button class="primary" id="sample" type="button">Load 5 sample cards</button><button id="clear" type="button">Clear deck</button></div>
@@ -32,6 +41,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <p id="empty">No verified image yet.</p><canvas id="preview" role="img" aria-label="Reconstructed pixel art" hidden></canvas>
 <div class="actions"><button id="save" type="button" disabled>Download exact bitmap (.pbm)</button><button id="png" type="button" disabled>Download PNG</button></div>
 </section></div>
-<p class="note">Each file should show one QR card. Everything stays on this device. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
-<details><summary>Bundled QR decoder license</summary><!-- LICENSE --></details>
+<p class="note">Each file should show one QR card. Everything stays on this device. Crop any printable sheet to one card per photo before opening. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
+<details><summary>Bundled QR software licenses</summary><!-- LICENSE --></details>
 </main><!-- SCRIPT --></body></html>

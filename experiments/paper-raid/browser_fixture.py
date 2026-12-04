@@ -22,3 +22,13 @@ for card in encode(w,h,body):
     draw_card(card,stem.with_suffix('.png'))
     with Image.open(stem.with_suffix('.png')) as image:
         image.rotate(90,expand=True).resize((495,792),Image.Resampling.LANCZOS).save(stem.with_suffix('.jpg'),quality=82)
+
+# An unrelated user-art fixture: double-width dark checker rectangles over white.
+with Image.new('RGB',(128,64)) as picture:
+    picture.putdata([(v,v,v) for y in range(64) for x in range(128)
+                    for v in [120 if (x//16+y//16)%2==0 else 225]])
+    picture.save(out/'own-art.png')
+# Expected 64 × 64 frame after centered 2:1 downscale (16 white rows on both ends).
+expected=bytes(0 if y<16 or y>=48 else (255 if (x+(y-16)//8)%2==0 else 0)
+               for y in range(64) for x in range(8))
+pbm(out/'own-art-expected.pbm',64,64,expected)
