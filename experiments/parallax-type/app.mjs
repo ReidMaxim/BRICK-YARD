@@ -1,10 +1,10 @@
-import {H,word,intersect,proof,surface,proofSheet} from './type.mjs';
+import {H,word,intersect,proof,surface,proofSheet,pieceSizes,ground,differences} from './type.mjs';
 const $=id=>document.getElementById(id);
 const font=opentype.parse(Uint8Array.from(atob(FONT_BYTES),c=>c.charCodeAt(0)).buffer);
 const scratch=document.createElement('canvas');
 const raster=scratch.getContext('2d',{willReadFrequently:true});
 const display=$('view'), ctx=display.getContext('2d');
-let sculpture,model,labels,projected,queued=0;
+let sculpture,model,labels,projected,raw,rawModel,study,studyModel,studyViews,grounded=false,queued=0;
 
 function silhouette(text){
   const glyph=font.getPath(text,0,0,40,{kerning:true});
@@ -17,14 +17,30 @@ function silhouette(text){
   const pixels=raster.getImageData(0,0,w,H).data;
   return Array.from({length:H},(_,r)=>Array.from({length:w},(_,i)=>pixels[(r*w+i)*4+3]>110?1:0));
 }
-function svgProjection(id,mask,text){
+function svgProjection(id,mask,text,base){
   const el=$(id), w=mask[0].length;
-  el.setAttribute('viewBox',`0 0 ${w} ${H}`);
-  el.setAttribute('aria-label',`${id==='shadow-a'?'Front':'Side'} projection: ${text}`);
-  const path=document.createElementNS(el.namespaceURI,'path');
-  path.setAttribute('fill','currentColor');
-  path.setAttribute('d',mask.flatMap((row,r)=>row.map((v,c)=>v?`M${c} ${r}h1v1h-1z`:'')).join(''));
-  el.replaceChildren(path);
+  el.setAttribute('viewBox',`0 0 ${w} ${mask.length}`);
+  el.setAttribute('aria-label',`${id==='shadow-a'?'Front':'Side'} projection${base?' with supports':''}: ${text}`);
+  const path=(isAdded,fill)=>{
+    const p=document.createElementNS(el.namespaceURI,'path');
+    p.setAttribute('fill',fill);
+    p.setAttribute('d',mask.flatMap((row,r)=>row.map((v,c)=>{
+      const added=Boolean(base&&!base[r]?.[c]);
+      return v&&added===isAdded?`M${c} ${r}h1v1h-1z`:'';
+    })).join(''));
+    return p;
+  };
+  el.replaceChildren(path(false,'currentColor'),path(true,'#6bdcb7'));
+}
+function showMode(){
+  const views=grounded?studyViews:projected;
+  sculpture=grounded?study:raw;
+  model=grounded?studyModel:rawModel;
+  svgProjection('shadow-a',views[0],labels[0],grounded?projected[0]:null);
+  svgProjection('shadow-b',views[1],labels[1],grounded?projected[1]:null);
+  $('ground').setAttribute('aria-pressed',String(grounded));
+  $('ground').textContent=grounded?'Remove the added material':'Add a digital base and supports';
+  requestView();
 }
 function update(){
   try{
@@ -33,10 +49,13 @@ function update(){
     const volume=intersect(...masks);
     const views=proof(volume);
     if(JSON.stringify(masks)!==JSON.stringify(views))throw Error('Projection does not match the lettering.');
-    labels=names;sculpture=volume;model=surface(volume);projected=views;
-    svgProjection('shadow-a',views[0],names[0]);svgProjection('shadow-b',views[1],names[1]);
+    labels=names;raw=volume;rawModel=surface(raw);projected=views;
+    study=ground(volume);studyModel=surface(study);studyViews=proof(study);
+    const pieces=pieceSizes(volume), [front,side]=differences(projected,studyViews);
+    $('piece-check').textContent=`Exact sculpture: ${pieces.length} face-connected ${pieces.length===1?'piece':'pieces'}.`;
+    $('ground-check').textContent=`The base study makes one digital piece. It fills in ${front} front-view cells and ${side} side-view cells (including the base).`;
     $('status').textContent=`${names[0]} ↔ ${names[1]} · ${volume.count.toLocaleString()} occupied cells`;
-    requestView();
+    showMode();
   }catch(error){$('status').textContent=error.message+' Previous sculpture retained.';}
 }
 function paint(){
@@ -81,6 +100,7 @@ document.querySelectorAll('[data-angle]').forEach(button=>button.addEventListene
   $('angle').value=button.dataset.angle;requestView();
 }));
 $('preset').addEventListener('click',()=>{$('front').value='STOCK';$('side').value='FOOL';update();});
+$('ground').addEventListener('click',()=>{if(raw){grounded=!grounded;showMode();}});
 $('save').addEventListener('click',()=>{
   if(!projected)return;
   const url=URL.createObjectURL(new Blob([proofSheet(labels,projected)],{type:'image/svg+xml'}));

@@ -35,3 +35,11 @@ export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
 "$scratch/node_modules/.bin/playwright-core" install chromium
 PLAYWRIGHT_TOOL_DIR="$scratch" node checks/chromium.cjs parallax-type-offline.html
 ```
+
+## Optical versus physical study
+
+Expand **Can it be one object?** to count components connected by shared voxel faces, then add a simple digital plinth and fill down occupied columns. Mint shows the newly added material, both in the 3D view and in the two projections. The original remains intact; the SVG download stays the original optical proof.
+
+A connected object's orthographic projection must also be connected. A disconnected word silhouette cannot be preserved exactly in an opaque single piece without visible supporting structure. The input-specific results make that loss visible: the exact **STOCK / FOOL** preset has 68 face-connected components. The simple plinth yields one voxel component but fills 490 front-view cells and 301 side-view cells, including the visible base. This is a demonstrator, not a claim that those are the fewest possible supports, that a slicer would accept the geometry, or that a real-world shadow would match the rendering. No STL is emitted.
+
+Two additional Node checks cover the connectivity convention and 60 generated pairs for which the plinth makes one component without removing any source silhouette cells. At both original viewport widths, the browser check verifies that the support overlay changes both masks by the reported number of cells, colors the added solid, and restores the original projection on toggle.

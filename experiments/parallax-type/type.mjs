@@ -40,16 +40,55 @@ const faces=[
   {n:[0,1,0],skip:[0,1,0],c:'#6c3425',p:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},
   {n:[0,0,1],skip:[0,0,-1],c:'#ffce7d',p:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}
 ];
-export function surface({x,y,h,has}){
+export function surface({x,y,h,has,added=()=>false}){
   const all=[];
   for(let r=0;r<h;r++)for(let j=0;j<y;j++)for(let i=0;i<x;i++)if(has(i,j,r)){
     const z=h-1-r;
     for(const {n,skip,c,p} of faces)if(!has(i+skip[0],j+skip[1],r+skip[2]))
-      all.push({n,c,center:[i+.5-x/2+n[0]*.5,j+.5-y/2+n[1]*.5,z+.5-h/2+n[2]*.5],
+      all.push({n,c:added(i,j,r)?'#6bdcb7':c,center:[i+.5-x/2+n[0]*.5,j+.5-y/2+n[1]*.5,z+.5-h/2+n[2]*.5],
         points:p.map(([a,b,d])=>[i+a-x/2,j+b-y/2,z+d-h/2])});
   }
   return all;
 }
+// Classify face-connected pieces. Diagonal contacts are not welds.
+export function pieceSizes({x,y,h,has}){
+  const seen=new Uint8Array(x*y*h),queue=new Int32Array(seen.length),sizes=[];
+  const id=(i,j,r)=>(r*y+j)*x+i;
+  const directions=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  for(let r=0;r<h;r++)for(let j=0;j<y;j++)for(let i=0;i<x;i++)if(has(i,j,r)&&!seen[id(i,j,r)]){
+    const start=id(i,j,r);seen[start]=1;queue[0]=start;
+    let size=1;
+    for(let at=0;at<size;at++){
+      const k=queue[at],a=k%x,b=Math.floor(k/x)%y,c=Math.floor(k/(x*y));
+      for(const [dx,dy,dz] of directions){
+        const u=a+dx,v=b+dy,w=c+dz;
+        if(has(u,v,w)&&!seen[id(u,v,w)]){
+          const n=id(u,v,w);seen[n]=1;queue[size++]=n;
+        }
+      }
+    }
+    sizes.push(size);
+  }
+  return sizes.sort((a,b)=>b-a);
+}
+
+// Deliberately simple, not an optimization: fill down each occupied column
+// to a new rectangular base. Existing pixels are never removed.
+export function ground(volume){
+  const {x,y,h,has}=volume;
+  const first=new Int16Array(x*y).fill(h);
+  let count=x*y;
+  for(let j=0;j<y;j++)for(let i=0;i<x;i++)for(let r=0;r<h;r++)if(has(i,j,r)){
+    first[j*x+i]=r;count+=h-r;break;
+  }
+  const grounded=(i,j,r)=>i>=0&&i<x&&j>=0&&j<y&&r>=0&&r<=h&&r>=first[j*x+i];
+  return {x,y,h:h+1,count,has:grounded,added:(i,j,r)=>grounded(i,j,r)&&!has(i,j,r)};
+}
+
+export function differences(before,after){
+  return after.map((mask,k)=>mask.reduce((total,row,r)=>total+row.filter((value,c)=>value&&!before[k][r]?.[c]).length,0));
+}
+
 export function proofSheet(labels, projections){
   const texts=labels.map(word);
   const ink=['#f9b459','#72d6bc'];

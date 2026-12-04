@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {word,intersect,proof,surface,proofSheet} from './type.mjs';
+import {word,intersect,proof,surface,proofSheet,pieceSizes,ground,differences} from './type.mjs';
 
 test('re-projects both input masks exactly across sparse rows',()=>{
   for(let n=1;n<=80;n++){
@@ -32,4 +32,25 @@ test('print proof contains actual voxel projections, not a font dependency',()=>
   assert.match(svg,/90° \/ B/);
   assert.match(svg,/M2 1h1v1h-1z/);
   assert.throws(()=>proofSheet(['<a>','B'],data));
+});
+
+test('diagonal contacts are disconnected and ground is contiguous',()=>{
+  const raw=intersect([[1,0],[0,1]],[[1,0],[0,1]]);
+  assert.deepEqual(pieceSizes(raw),[1,1]);
+  const study=ground(raw);
+  assert.deepEqual(pieceSizes(study),[7]);
+  assert.deepEqual(differences(proof(raw),proof(study)),[3,3]);
+  assert.equal(study.added(0,0,1),true);
+  assert.equal(study.added(0,0,0),false);
+});
+
+test('plinth study connects each column without removing either word',()=>{
+  for(let n=1;n<=60;n++){
+    const masks=[n%12+2,n%7+2].map((w,k)=>Array.from({length:8},(_,r)=>
+      Array.from({length:w},(_,c)=>r!==3&&(c===(n+r+k)%w||(c*31+r*11+n+k)%5<2)?1:0)));
+    const raw=intersect(...masks), study=ground(raw);
+    assert.deepEqual(pieceSizes(study),[study.count]);
+    const rays=proof(study);
+    masks.forEach((rows,k)=>rows.forEach((row,r)=>row.forEach((v,c)=>assert.ok(rays[k][r][c]>=v))));
+  }
 });
