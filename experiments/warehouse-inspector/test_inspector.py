@@ -1,5 +1,5 @@
 import unittest
-from inspector import compare, describe, spdx_index
+from inspector import compare, describe, review_evidence, spdx_index
 
 
 DATA = {"licenseListVersion": "test-fixture", "licenses": [
@@ -43,6 +43,40 @@ class InspectorTest(unittest.TestCase):
     def test_order_does_not_change_report(self):
         rows = [{"repo": "C/Z"}, {"repo": "B/Y", "license": "MIT"}]
         self.assertEqual(compare([], rows, DATA), compare([], list(reversed(rows)), DATA))
+
+
+class ReviewEvidenceTest(unittest.TestCase):
+    def row(self, repo="Owner/Brick", label="MIT", path="docs/LICENSE #1"):
+        return {"repo": repo, "commit": "a" * 40, "license_reported": label,
+                "documents": [{"kind": "license", "path": path, "sha256": "b" * 64,
+                               "url": "https://not-a-trusted-link.invalid"}]}
+
+    def test_reconstruct_pinned_link_without_promotion(self):
+        catalog = [{"repo": "owner/brick", "license": "NOASSERTION", "level": 0}]
+        out = review_evidence(catalog, {"records": [self.row()], "errors": []})
+        row = out["queue"][0]
+        self.assertEqual(out["status"], "human_review_only")
+        self.assertEqual(row["reason"], "candidate_label_unreported")
+        self.assertEqual(row["license_documents"][0]["url"],
+                         "https://github.com/Owner/Brick/blob/" + "a" * 40 + "/docs/LICENSE%20%231")
+        self.assertEqual(catalog[0]["level"], 0)
+
+    def test_rank_conflicts_before_matching_labels_and_report_unmatched(self):
+        catalog = [{"repo": "a/agree", "license": "MIT"}, {"repo": "z/conflict", "license": "Apache-2.0"}]
+        evidence = {"records": [self.row("a/Agree"), self.row("z/Conflict"), self.row("m/Missing")],
+                    "errors": [{"repo": "other/error"}]}
+        out = review_evidence(catalog, evidence)
+        self.assertEqual([r["reason"] for r in out["queue"]],
+                         ["differing_reported_labels", "same_reported_label"])
+        self.assertEqual(out["not_in_candidate"], ["m/Missing"])
+        self.assertEqual(out["collection_error_count"], 1)
+
+    def test_reject_unpinned_paths_or_duplicates(self):
+        candidates = [{"repo": "owner/brick"}]
+        for records in ([self.row(path="../LICENSE")], [self.row(), self.row("owner/brick")],
+                        [dict(self.row(), commit="main")]):
+            with self.subTest(records=records), self.assertRaises(ValueError):
+                review_evidence(candidates, {"records": records, "errors": []})
 
 
 if __name__ == "__main__":
