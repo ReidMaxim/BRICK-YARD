@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghost Margin · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;color:#e8edf2;background:#121c24;font:16px/1.5 system-ui,sans-serif;--muted:#bccbd2;--line:#425866;--cyan:#93e2d6;--coral:#fdb98d}
+*{box-sizing:border-box}body{margin:0}main{max-width:1010px;margin:auto;padding:clamp(15px,4vw,38px)}
+.strap,code,.tile small{font-family:ui-monospace,monospace}.strap{color:var(--cyan);letter-spacing:.14em;font-size:.78rem}
+h1{font:700 clamp(3rem,11vw,6.5rem)/.92 Georgia,serif;margin:.12em 0;letter-spacing:-.05em}h2{font-size:1.18rem;margin:.15em 0 .5em}
+p{margin:.5em 0 1em}.intro,.note{color:var(--muted);max-width:62ch}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+button,input::file-selector-button{font:inherit;min-height:44px;border:1px solid #62888c;background:#233641;color:#f0f8fb;padding:.4rem .75rem;border-radius:5px;cursor:pointer}
+button.primary{background:var(--cyan);color:#112722;font-weight:700}button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.field{max-width:100%;display:flex;flex-direction:column;font-size:.86rem}input[type=file]{width:min(100%,320px);color:var(--muted)}
+#status{color:var(--cyan);min-height:24px;margin:.7rem 0}
+.workspace{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:12px}.card{border:1px solid var(--line);background:#1a2934;padding:14px;border-radius:9px;min-width:0}
+#preview{display:block;width:100%;max-height:250px;object-fit:contain;background:#15232d;image-rendering:auto}
+.chunkbar{list-style:none;padding:0;display:flex;gap:4px;flex-wrap:wrap;margin:.25rem 0 .8rem}
+.tile{border:1px solid var(--line);padding:.45rem;min-width:61px;border-radius:4px;text-align:center;background:#253d4c}
+.tile small{display:block;font-size:.64rem;color:#cfdee4}.tile.meta{border:1px dashed #d98160;color:var(--coral);background:#442e2c}
+.tile.pixel{color:var(--cyan)}.stamp{color:var(--cyan);font-weight:720}.note{font-size:.9rem;margin-bottom:.65rem}
+#compare-map{display:block;width:min(100%,384px);max-height:270px;object-fit:contain;image-rendering:pixelated;background:#14202a}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair figure{margin:0}.pair img{width:100%;max-height:160px;object-fit:contain;background:#14202a}
+#compare-work{margin-top:16px}
+details{margin:12px 0}details code{font-size:.75rem;overflow-wrap:anywhere}summary{cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:690px){.workspace{grid-template-columns:1fr}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD / FILE X-RAY 001</p><h1>Ghost Margin</h1>
+<p class="intro">A PNG has packets you never see. Separate image data from those extras, then rebuild a copy and check that its decoded scanlines are identical.</p>
+<div class="actions"><label class="field" for="file">Inspect a local PNG<input id="file" type="file" accept="image/png,.png"></label>
+<button id="example" type="button">Load fictional sample</button></div>
+<p id="status" role="status">Reading fictional sample…</p>
+<div class="workspace" id="workspace" hidden>
+<section class="card"><h2>Rebuilt image</h2><img id="preview" alt="Rebuilt local PNG preview">
+<p class="stamp" id="stamp"></p>
+<p id="alpha" class="note"></p>
+<div class="actions"><button class="primary" id="save" type="button" disabled>Download rebuilt PNG</button><button id="receipt" type="button" disabled>Save proof · JSON</button><button id="scrub" type="button" hidden>Download with transparent RGB zeroed</button></div></section>
+<section class="card"><h2>Original chunks</h2><ul class="chunkbar" id="before"></ul>
+<h2>Rebuilt chunks</h2><ul class="chunkbar" id="after"></ul>
+<p class="note">Dashed packets were removed. Values and filenames are not shown. Size may change because the image stream is recompressed.</p>
+<details><summary>Evidence fingerprints</summary><p>Original file <code id="orig-hash"></code></p><p>Rebuilt file <code id="out-hash"></code></p><p>Matched scanlines <code id="scan-hash"></code></p></details></section>
+</div>
+
+<section class="card" id="compare-work" aria-labelledby="compare-heading">
+<h2 id="compare-heading">What changed between two PNGs?</h2>
+<p class="note">Compare an original against an export, or try two fictional specimens. The bench compares decoded pixels and detects changed extra packets without displaying their values.</p>
+<div class="actions"><label class="field" for="left">Original<input id="left" type="file" accept="image/png,.png"></label>
+<label class="field" for="right">Copy<input id="right" type="file" accept="image/png,.png"></label>
+<button id="twins" type="button">Compare fictional twins</button></div>
+<p id="compare-status" role="status">Choose two files to compare.</p>
+<div id="compare-result" hidden>
+<div class="pair"><figure><img id="compare-a" alt="Original comparison image"><figcaption>Original</figcaption></figure>
+<figure><img id="compare-b" alt="Copy comparison image"><figcaption>Copy</figcaption></figure></div>
+<ul id="compare-counts"></ul>
+<canvas id="compare-map" aria-label="Locations of changed pixel samples" role="img"></canvas>
+<p class="note" id="compare-legend">Mint = RGB changed where both pixels are fully transparent. Coral = changed samples where at least one pixel can be seen. White = both in a cell. Large images are grouped into cells.</p>
+<button type="button" id="compare-save">Save counts only · JSON</button></div>
+</section>
+<p class="note">Local only. Static 8-bit RGB/RGBA PNGs under 6 MB, up to 4 megapixels. Removing color profiles can affect appearance. The default rebuild leaves all pixels untouched. The separate transparent-RGB export only zeros color under fully transparent pixels; other data may remain. This is not an anonymizer or an evidence-preservation tool.</p>
+</main><!-- BUNDLE --></body></html>
