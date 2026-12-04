@@ -1,0 +1,1 @@
+{"name":"brick-yard-ghost-margin","type":"module","version":"0.1.0","private":true,"scripts":{"test":"node --test png.test.mjs","build":"node build.mjs"},"dependencies":{"@noble/hashes":"2.0.1","fflate":"0.8.2"},"devDependencies":{"esbuild":"0.28.0"}}
