@@ -25,3 +25,27 @@ Three unit tests passed. Both the demo plate and a separately authored six-PNG s
 pdftocairo -png -r 240 /tmp/loop-lantern/loop-lantern-plates.pdf /tmp/loop-lantern/plate
 python verify_plate_raster.py /tmp/loop-lantern
 ```
+
+## Try the mask without a printer
+
+```sh
+node preview.mjs --demo /tmp/loop-lantern-offline.html
+# Or replace --demo with the directory of your own six PNG frames.
+```
+
+Open the new HTML file. Slide the mask or use the earlier/later buttons, then lift it to see all six interlaced frames. The preview paints the actual interlaced plate and translates the same bar coordinates used for the PDF, rather than swapping in pre-rendered frames. It includes that plate's PDF and GIF as downloads. The build refuses existing outputs. No network dependency is added, and the original two-file CLI still works.
+
+Chromium at 320 and 1280 CSS pixels tested the demo and a separate six-PNG input. At each viewport and for each input, checks compared 46,080 Canvas sample points across the six positions against a Pillow-decoded GIF (including masked points), and 7,680 additional points with the mask lifted. Slider, both downloads, no page errors, and no outbound requests were also checked. Poppler independently rasterized the PDF downloaded from the demo and recovered all six phases against that same download's companion GIF. Real-device Safari and actual printing remain untested.
+
+Replay the optional browser check with [Playwright Chromium](https://playwright.dev/docs/browsers) and Pillow installed:
+
+```sh
+scratch=$(mktemp -d)
+npm install --prefix "$scratch" --ignore-scripts --save-exact playwright-core@1.58.2
+export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
+"$scratch/node_modules/.bin/playwright-core" install chromium
+node cli.mjs --demo "$scratch/reference"
+node preview.mjs --demo "$scratch/lantern.html"
+python checks/decode_gif.py "$scratch/reference/loop-lantern-motion.gif" > "$scratch/phases.json"
+PLAYWRIGHT_TOOL_DIR="$scratch" node checks/chromium.cjs "$scratch/lantern.html" "$scratch/phases.json" "$scratch"
+```

@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loop Lantern · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;color:#edf5ed;background:#101b23;--muted:#b9cdd0;--edge:#3e5a66;--accent:#ffac79;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:940px;margin:auto;padding:clamp(14px,4vw,39px)}
+.strap,output{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.1em;color:#a3e0cd}
+h1{font:700 clamp(3.2rem,11vw,6.5rem)/.94 Georgia,serif;margin:.13em 0;letter-spacing:-.06em}
+p{margin:.6rem 0 1rem}.lead,.note{color:var(--muted);max-width:66ch}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:16px;align-items:start;margin:1.1rem 0}
+figure{margin:0;padding:12px;border:1px solid var(--edge);border-radius:9px;background:#1c2b33}
+canvas{display:block;width:100%;height:auto;aspect-ratio:5/4;background:#070d16;image-rendering:pixelated;border-radius:3px}
+figcaption{font-size:.89rem;color:var(--muted);margin:.5rem 0 0}
+fieldset{margin:0 0 .7rem;padding:.7rem;border:1px solid var(--edge);border-radius:8px;min-width:0}
+label{display:block}input[type=range]{width:100%;accent-color:var(--accent);min-height:38px;display:block}
+button{cursor:pointer;font:inherit;color:#edf5ed;background:#263f47;border:1px solid #5a7a82;min-height:44px;padding:.4rem .7rem;border-radius:5px}
+button.primary{background:var(--accent);color:#31170b;border-color:var(--accent);font-weight:720}
+:focus-visible{outline:3px solid #ffcc87;outline-offset:3px}
+.steps,.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+@media(max-width:665px){.bench{grid-template-columns:1fr}.bench figure{max-width:480px}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD / PAPER ANIMATION PRESS</p>
+<h1>Loop Lantern</h1>
+<p class="lead">Six moments share one piece of paper. Slide the striped mask to see them one at a time. Lift the mask to see how the frames are woven together.</p>
+<div class="bench"><figure><canvas id="plate" aria-label="Motion plate viewed through a sliding striped mask"></canvas>
+<figcaption>Digital mock-up of the printed plate and its separate transparency.</figcaption></figure>
+<section>
+<fieldset><legend>Slide the mask</legend><label for="phase">Horizontal position</label>
+<input id="phase" type="range" min="0" max="5" value="0" step="1">
+<output id="position" for="phase" aria-live="polite"></output>
+<div class="steps"><button type="button" id="prev">← Earlier</button><button type="button" id="next">Later →</button></div></fieldset>
+<button type="button" id="mask" aria-pressed="true">Lift the mask</button>
+<div class="actions"><button type="button" class="primary" id="pdf">Download printable PDF</button><button type="button" id="gif">Download GIF control</button></div>
+<p class="note">Print the plate on paper and the mask on printer-compatible transparency at 100%. Check the 50 mm ruler. The physical print hasn’t been tested.</p>
+</section></div>
+<p class="note">Same data, three views: the original plate, the moving mask, and a GIF of the frames it exposes. No account, upload or network request.</p>
+</main><!-- PLATE DATA -->
+<script>
+const el=id=>document.getElementById(id), {w,h,n,mm,bars,palette,data,pdf,gif}=PLATE;
+const canvas=el('plate'), ctx=canvas.getContext('2d');
+canvas.width=w*n;canvas.height=h*n;
+const backing=document.createElement('canvas');
+backing.width=canvas.width;backing.height=canvas.height;
+const paint=backing.getContext('2d'), colors=palette.map(([r,g,b])=>`rgb(${r},${g},${b})`);
+for(let y=0;y<h;y++)for(let x=0;x<w*n;x++){
+  paint.fillStyle=colors[data[y*w*n+x]];
+  paint.fillRect(x,y*n,1,n);
+}
+let masked=true;
+function draw(){
+  const offset=Number(el('phase').value);
+  ctx.drawImage(backing,0,0);
+  if(masked){
+    ctx.fillStyle='#000';
+    for(const {x,width} of bars)ctx.fillRect(x+offset,0,width,h*n);
+  }
+  el('position').textContent=masked?`Phase ${offset+1} of ${n} · ${(offset*mm).toFixed(2)} mm`:'Mask lifted · all six frames interlaced';
+  el('phase').setAttribute('aria-valuetext',`Phase ${offset+1} of ${n}`);
+}
+function step(dir){
+  el('phase').value=(Number(el('phase').value)+dir+n)%n;draw();
+}
+function download(bytes,type,name){
+  const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type}));
+  const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+el('phase').addEventListener('input',draw);
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);
+el('mask').onclick=()=>{
+  masked=!masked;
+  el('mask').setAttribute('aria-pressed',String(masked));
+  el('mask').textContent=masked?'Lift the mask':'Lower the mask';
+  draw();
+};
+el('pdf').onclick=()=>download(pdf,'application/pdf','loop-lantern-plates.pdf');
+el('gif').onclick=()=>download(gif,'image/gif','loop-lantern-motion.gif');
+draw();
+</script></body></html>

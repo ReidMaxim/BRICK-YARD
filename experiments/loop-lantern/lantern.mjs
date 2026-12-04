@@ -66,6 +66,10 @@ export function animation(strip){
   return gif.bytes();
 }
 
+// Physical x coordinates in stripe-width units, including both edge guards.
+export function maskBars(){
+  return Array.from({length:W+2},(_,i)=>({x:(i-1)*N+1,width:N-1}));
+}
 export async function printDeck(strip){
   const deck=await PDFDocument.create();
   const ink=rgb(0,0,0),font=await deck.embedFont(StandardFonts.Helvetica), heavy=await deck.embedFont(StandardFonts.TimesRomanBold);
@@ -91,7 +95,7 @@ export async function printDeck(strip){
         p.drawRectangle({x:X+start*PITCH,y:Y+(H-1-y)*N*PITCH,width:(j-start)*PITCH,height:N*PITCH,color:paints[color]});
       }
     }else{
-      for(let group=-1;group<=W;group++)p.drawRectangle({x:X+(group*N+1)*PITCH,y:Y,width:(N-1)*PITCH,height:artH,color:ink});
+      for(const bar of maskBars())p.drawRectangle({x:X+bar.x*PITCH,y:Y,width:bar.width*PITCH,height:artH,color:ink});
     }
   }
   deck.setTitle('Loop Lantern - barrier-grid postcard');
