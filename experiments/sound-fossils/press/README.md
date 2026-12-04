@@ -38,3 +38,10 @@ python verify_slice.py /tmp/fossil-smoke.gcode
 The check reads actual extruding moves, not optional G-code header bounds (which carried sentinel values in this generic profile). It found extrusion in every one of 35 declared model layers, 73,333 extruding XY moves, and Z endpoints from 0.2 to 7.0 mm. A truncated file was correctly rejected. Tested input SHA-256: `f7bcd86316cf1cd4990b6f369863c2fbdb57348e626f868db1dbef08c5d1b6af` (STL) and `077d194b2252a8b04b7d1ab6df05a5a4ecfaef730a4fd56eb6a26364cbd8c5a7` (printer definition).
 
 This validates the geometry through an independent slicer, not a machine profile. **Do not send the smoke-test G-code to a printer.** Load the STL into a slicer configured for the actual printer.
+
+## Optional interactive press
+From this directory after installing both lockfiles, run `node build-browser.mjs`. Open the generated `../sound-fossils-press-offline.html` in a browser. Pick a local audio file or use the demo, excavate as many layers as you like, and choose **Cast remaining layers to STL**. Fully exposed demo: 8 bands. Dig twice: 6 bands. The file that downloads contains only the layers still visible in the web cross-section. The original lightweight browser demo remains available unchanged in behavior.
+
+The optional build uses [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT), only at build time. It embeds verified notice files for packaged runtime code, refuses missing notices, and adds no runtime network dependency. User audio is decoded in memory. As in the original demo, the browser sets supported audio formats; the CLI remains 16-bit PCM WAV only.
+
+In offline Chromium at 320 and 1280 CSS pixels, the full demo STL matched CLI bytes exactly, two digs produced a valid shorter six-band download, reset restored the full model, a local 1.5-second WAV produced two bands, and the original no-press bundle still opened. Real-device Safari and physical printing remain untested.

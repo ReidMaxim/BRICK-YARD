@@ -60,6 +60,9 @@ $('listen').addEventListener('click',async ()=>{
     status(`Playing ${pick.start.toFixed(2)}–${pick.end.toFixed(2)} s from the original audio.`);
   }catch{status('Audio could not play in this browser.');}
 });
+$('cast')?.addEventListener('click',()=>document.dispatchEvent(
+  new CustomEvent('sound-fossils:cast',{detail:layers.slice(0,layers.length-depth)})
+));
 $('audio-file').addEventListener('change',async event=>{
   const file=event.currentTarget.files[0], stamp=++revision;
   if(!file)return;

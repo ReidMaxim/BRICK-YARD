@@ -75,10 +75,14 @@ export function geometry({xs,rows,grid}){
   return polyhedron({points,faces,orientation:'outward'});
 }
 
-export function exportStl(model){
+export function exportStlParts(model){
   const g=geometry(model);
   if(!(measureVolume(g)>0))throw new Error('Expected positive solid volume.');
-  return Buffer.concat(serializer.serialize({binary:true},g).map(part=>Buffer.from(part)));
+  return serializer.serialize({binary:true},g);
+}
+
+export function exportStl(model){
+  return Buffer.concat(exportStlParts(model).map(part=>Buffer.from(part)));
 }
 
 export function previewSvg({xs,rows,grid}){
