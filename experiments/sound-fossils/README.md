@@ -21,3 +21,7 @@ Lockfile fixes npm versions and tarball integrity. The HTML builder preserves th
 
 ## Tests
 Four Node tests cover intervals, silence, deterministic rendering, invalid PCM and response to known bass/treble signals. Offline Chromium at 320 and 1280 CSS pixels exercised touch/desktop controls, excavation/undo, reset, local WAV decoding and actual browser source-start offsets (5 s + 1 s for a buried layer; 1 s + 0.5 s for the imported short WAV), with no external requests, overflow, or page errors. Real iOS, other codecs and browser audio output were not independently tested.
+
+## Physical companion: Fossil Press
+
+See [press/README.md](press/README.md) to turn local audio into a flat-backed 3D relief STL. This is a separate Node experiment; the browser file has no added dependencies.
