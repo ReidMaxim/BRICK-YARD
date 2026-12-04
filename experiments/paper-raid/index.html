@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper RAID · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;background:#162226;color:#f5e9d1;--edge:#698981;--mint:#9bdbc3;--amber:#f2b27b;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1010px;margin:auto;padding:clamp(14px,4vw,44px)}
+h1{font:700 clamp(2.9rem,12vw,6.3rem)/.95 Georgia,serif;margin:.1em 0 .2em;letter-spacing:-.045em}h2{margin:.1em 0;font-size:1.2rem}
+.strap,.badge{color:var(--mint);letter-spacing:.12em;font:700 .8rem/1.4 ui-monospace,monospace}
+p{margin:.5em 0 1em}.note{color:#bdcec5;font-size:.91rem}.native{display:block;max-width:100%;margin:.45rem 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-top:1rem}
+.card{border:1px solid var(--edge);border-radius:.4rem;padding:clamp(12px,2vw,22px);background:#223430;min-width:0}
+button,input::file-selector-button{font:inherit;min-height:43px;padding:.38rem .68rem;border:1px solid #819b94;border-radius:.35rem;color:#f5e9d1;background:#2d433e;cursor:pointer}
+button.primary{background:var(--mint);color:#142721;border-color:var(--mint);font-weight:750}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}.actions{display:flex;gap:.5rem;flex-wrap:wrap}
+#deck{display:flex;flex-direction:column;gap:.38rem;margin-top:.75rem}.shard{display:flex;align-items:center;gap:.6rem;min-height:43px;background:#192c27;border:1px solid #54756a;padding:.55rem;border-radius:.3rem}
+.shard input{width:19px;height:19px}.shard span{color:var(--mint);font:700 .85rem ui-monospace,monospace}.shard small{color:#d1d9c9}.shard.missing{opacity:.5}
+#status{color:var(--mint);min-height:2.9rem;overflow-wrap:anywhere}#status.error{color:var(--amber)}
+#preview{width:100%;max-height:280px;object-fit:contain;image-rendering:pixelated;background:#122720;border:1px solid #6a9280}
+#empty{display:grid;place-items:center;background:repeating-linear-gradient(135deg,#192b27,#192b27 7px,#1e322c 7px,#1e322c 14px);border:1px dashed #6a9280;min-height:145px;color:#bedacc;padding:1rem;text-align:center}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:660px){.layout{grid-template-columns:1fr}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD / PAPER ARCHIVE</p><h1>Paper RAID</h1>
+<p>Recover a picture from any three of its five cards. Load the sample, take two cards out of the set, and see whether the remaining ones still restore the picture.</p>
+<div class="layout">
+<section class="card"><h2>Read the deck</h2>
+<div class="actions"><button class="primary" id="sample" type="button">Load 5 sample cards</button><button id="clear" type="button">Clear deck</button></div>
+<label class="native" for="files">Or open card photos <input class="native" id="files" type="file" accept="image/png,image/jpeg" multiple></label>
+<div id="deck" aria-label="Cards available for recovery"></div><p id="scan-note" class="note" role="status"></p>
+</section>
+<section class="card"><h2>Recovery bench</h2>
+<p role="status" id="status"></p>
+<p id="empty">No verified image yet.</p><canvas id="preview" role="img" aria-label="Reconstructed pixel art" hidden></canvas>
+<div class="actions"><button id="save" type="button" disabled>Download exact bitmap (.pbm)</button><button id="png" type="button" disabled>Download PNG</button></div>
+</section></div>
+<p class="note">Each file should show one QR card. Everything stays on this device. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
+<details><summary>Bundled QR decoder license</summary><!-- LICENSE --></details>
+</main><!-- SCRIPT --></body></html>

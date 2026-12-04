@@ -1,0 +1,70 @@
+const assert=require('node:assert/strict'),{resolve,join}=require('node:path');
+const {pathToFileURL}=require('node:url'),{createRequire}=require('node:module');
+const {readFile}=require('node:fs/promises');
+
+const [html,fixtures]=process.argv.slice(2);
+if(!html||!fixtures||!process.env.PLAYWRIGHT_TOOL_DIR)
+  throw Error('Set PLAYWRIGHT_TOOL_DIR and pass HTML and test fixtures.');
+const tool=createRequire(resolve(process.env.PLAYWRIGHT_TOOL_DIR,'package.json'));
+const {chromium}=tool('playwright-core'),portable=process.env.PRA_PORTABLE==='1'?tool('@sparticuz/chromium'):null;
+(async()=>{
+ for(const width of [320,1280]){
+  const browser=await chromium.launch(portable?{executablePath:await portable.executablePath(),args:portable.args,headless:true}:{headless:true});
+  try{
+   const context=await browser.newContext({offline:true,viewport:{width,height:880},isMobile:width===320,hasTouch:width===320,acceptDownloads:true});
+   const page=await context.newPage(),errors=[],net=[];
+   page.on('pageerror',x=>errors.push(x.message));
+   page.on('request',x=>{if(/^https?:/.test(x.url()))net.push(x.url());});
+   await page.goto(pathToFileURL(resolve(html)).href);
+   const act=selector=>width===320?page.locator(selector).tap():page.locator(selector).click();
+   async function readDownload(file,selector){
+    const pending=page.waitForEvent('download');await act(selector);
+    const download=await pending;
+    assert.equal(download.suggestedFilename(),file);
+    return readFile(await download.path());
+   }
+   async function verified(count){
+    await page.waitForFunction(n=>document.querySelector('#status').textContent.includes(`Verified from ${n} of 5`),count);
+   }
+   await act('#sample');await verified(5);
+   const expected=await readFile(join(fixtures,'specimen.pbm'));
+   for(let mask=0;mask<32;mask++){
+    if(mask.toString(2).replaceAll('0','').length!==3)continue;
+    for(let i=1;i<=5;i++)await page.locator('#card-'+i).setChecked(Boolean(mask&(1<<(i-1))));
+    await verified(3);
+    assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),expected);
+   }
+   if(width===1280)await page.screenshot({path:join(fixtures,'Paper-RAID-Bench.png'),fullPage:true});
+   const png=await readDownload('paper-raid-recovered.png','#png');
+   assert.deepEqual(png.subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]));
+   if(width===1280&&process.env.PRA_PNG){
+    const fs=require('node:fs/promises');await fs.writeFile(process.env.PRA_PNG,png);
+   }
+   await act('#card-5');
+   if(await page.locator('#card-5').isChecked())await act('#card-5');
+   // The last triple was cards 3, 4 and 5.
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Need 1 more'));
+   assert.ok(await page.locator('#save').isDisabled());
+   // A different original never bundled into the browser is supplied as local JPEG photos.
+   await act('#clear');
+   await page.locator('#files').setInputFiles([1,4,5].map(n=>join(fixtures,`alternate-${n}.jpg`)));
+   await verified(3);
+   assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),await readFile(join(fixtures,'alternate.pbm')));
+   await page.locator('#files').setInputFiles(join(fixtures,'card-1.png'));
+   await page.waitForFunction(()=>document.querySelector('#scan-note').textContent.includes('different pictures'));
+   await verified(3);
+   await page.locator('#files').setInputFiles(join(fixtures,'alternate-1.jpg'));
+   await page.waitForFunction(()=>document.querySelector('#scan-note').textContent.includes('duplicate'));
+   await verified(3);
+   await act('#clear');
+   await page.locator('#files').setInputFiles(['alternate-corrupt-1.png','alternate-4.jpg','alternate-5.jpg'].map(n=>join(fixtures,n)));
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('SHA-256 check'));
+   assert.ok(await page.locator('#save').isDisabled());
+   await act('#clear');
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('0 of 5'));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
+   console.log(`PASS ${width}px: 10 exact PBMs, SHA gate, alternate JPEG decode, duplicate/mixed rejection, no requests`);
+  }finally{await browser.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});

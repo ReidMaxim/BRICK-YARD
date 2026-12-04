@@ -24,6 +24,29 @@ cmp "$scratch/cards/specimen.pbm" "$scratch/recovered.pbm"
 python verify_print.py "$scratch/cards"
 ```
 
-The output is a 40 × 28 one-bit original PBM, five PNG cards, and a three-page US-Letter print kit with a one-inch scale marker. Print the PDF at 100% for a physical experiment. The reader currently accepts one PNG per card; it has no phone-scan, photo upload or camera workflow. Scans should be cropped to one code per PNG. No pages or exposures are public.
+The output is a 40 × 28 one-bit original PBM, five PNG cards, and a three-page US-Letter print kit with a one-inch scale marker. Print the PDF at 100% for a physical experiment. The CLI reads one PNG per card. The optional browser bench below also reads local JPEG photos. Crop to one entire code per file. No pages or images are public.
 
 Three unit checks passed, including barcode reads of all actual generated PNG files and exact recovery from all ten three-card sets. Poppler rasterized the actual PDF at 150 DPI; ZXing read all five QR codes directly from the three rasterized pages, and all ten three-card sets recovered the same original bytes. Physical printing, damaged cards and real-phone camera reads are not verified.
+
+
+## Use the browser recovery bench
+
+After generating the demo cards, use the lockfile to build a single offline HTML file:
+
+```sh
+npm ci --ignore-scripts
+node build-browser.mjs "$scratch/cards" "$scratch/paper-raid-recovery.html"
+```
+
+Open the HTML in a recent browser that supports local Web Crypto and image decoding. **Load 5 sample cards** reads the actual embedded PNGs using [jsQR 1.4.0](https://www.npmjs.com/package/jsqr/v/1.4.0) (Apache-2.0), not pre-extracted labels. Uncheck any two cards and verify the same bitmap; uncheck a third and recovery stops. Re-add those cards or load one local PNG/JPEG per card. Images stay in the browser, with a per-file limit of 8 MB and 16 megapixels. This is local file selection, not a live camera scanner.
+
+The browser independently reconstructs the two missing symbols using the two RS(5,3) syndromes over GF(256) (primitive polynomial 0x11d, roots 1 and 2). It checks both parity equations and SHA-256, and exports exact PBM and PNG. [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT) is build-only. The HTML includes the QR decoder license.
+
+To repeat the offline browser checks (from the same directory, with Playwright Chromium installed in a separate tools directory):
+
+```sh
+python browser_fixture.py "$scratch/cards"
+PLAYWRIGHT_TOOL_DIR=/path/to/tools node check_browser.cjs "$scratch/paper-raid-recovery.html" "$scratch/cards"
+```
+
+At 320 and 1280 CSS pixels, Chromium scanned all five embedded PNG cards and exported the same exact bytes for every three-card set. It also reconstructed a different, never-embedded image from three rotated/recompressed locally supplied JPEG cards. It rejected a mismatched set, duplicate counting, a correctly scannable but corrupt fragment, and any attempt to export with two cards. An independent decoder matched all 1,120 exported PNG pixels against the original PBM. No HTTP(S) requests, physical scan, real iPhone or photographic camera result were verified.
