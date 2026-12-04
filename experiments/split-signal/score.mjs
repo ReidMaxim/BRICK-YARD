@@ -60,5 +60,5 @@ export function midi(score,mode){
       velocity:e.disputed?62:72,channel:e.channel}));
     last=e.time;
   }
-  return Buffer.from(new Midi.Writer([track]).buildFile());
+  return new Midi.Writer([track]).buildFile();
 }

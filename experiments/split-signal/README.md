@@ -40,3 +40,31 @@ export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
 "$scratch/node_modules/.bin/playwright-core" install chromium
 PLAYWRIGHT_TOOL_DIR="$scratch" node checks/chromium.cjs /tmp/split-signal
 ```
+
+
+## Edit in the browser
+
+After the same locked install, run:
+
+```sh
+node build-editor.mjs ./split-signal-editor.html
+```
+
+Open the generated HTML in a browser with WebAssembly and DecompressionStream. Choose a side, step and pitch and press **Set note**. Put different pitches in the same step on each side, then compare **One note wins** and **Both notes survive**. Use **Undo this edit** to drop one side's change at the selected step, or **Load example** to restore the original comparison. MIDI export always follows the selected listening mode. Reload resets both simulated replicas; there is no live room, storage or synchronization.
+
+The editor builds with [esbuild 0.28.0](https://github.com/evanw/esbuild/releases/tag/v0.28.0) (MIT, build-only). It bundles local Automerge and MidiWriterJS with their MIT notices, initializing the [Automerge slim runtime](https://automerge.org/docs/reference/library-initialization/) from the locked, gzip-compressed WASM embedded in the HTML (about 1.6 MB). The original lightweight CLI export is still prebuilt and read-only.
+
+Browser regression test with your existing Playwright install, on desktop- and mobile-width Chromium:
+
+```sh
+scratch=$(mktemp -d)
+printf '%s\n' '{"left":{"3":61},"right":{"3":73}}' > "$scratch/edits.json"
+node cli.mjs --demo "$scratch/demo"
+node cli.mjs "$scratch/edits.json" "$scratch/custom"
+node build-editor.mjs "$scratch/editor.html"
+SPLIT_EDITOR="$scratch/editor.html" SPLIT_CUSTOM="$scratch/custom" \
+  node checks/chromium.cjs "$scratch/demo"
+python3 checks/verify_midi.py "$scratch/custom"
+```
+
+Both viewports checked that independent edited pitches 61 and 73 play together, the browser download is byte-identical to the CLI output for the same edits, undo removes the dispute, the example resets correctly, and there are zero HTTP(S) requests. These checks do not verify a real iPhone or an external DAW.

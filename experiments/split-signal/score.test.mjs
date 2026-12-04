@@ -29,5 +29,5 @@ test('rejects malformed edits and unknown modes',()=>{
 test('MIDI artifacts are reproducible, with a distinct duet',()=>{
   assert.deepEqual(midi(assemble(),'duet'),midi(assemble(undefined,true),'duet'));
   assert.notDeepEqual(midi(assemble(),'duet'),midi(assemble(),'winner'));
-  assert.equal(midi(assemble(),'duet').subarray(0,4).toString(),'MThd');
+  assert.equal(Buffer.from(midi(assemble(),'duet').subarray(0,4)).toString(),'MThd');
 });

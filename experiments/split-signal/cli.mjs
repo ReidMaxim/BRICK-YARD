@@ -1,6 +1,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {assemble,events,midi,example} from './score.mjs';
+import {example} from './score.mjs';
+import {arrangement} from './arrangement.mjs';
 
 const [input,out,...extra]=process.argv.slice(2);
 if(!input||!out||extra.length)throw Error('Usage: node cli.mjs (--demo | EDITS.json) NEW_OUTPUT_DIRECTORY');
@@ -10,12 +11,10 @@ if(input!=='--demo'){
   if(file.length>15000)throw Error('Edit file is too large.');
   edits=JSON.parse(file);
 }
-const score=assemble(edits);
-const modes=['base','left','right','winner','duet'];
-const states=Object.fromEntries(modes.map(mode=>[mode,events(score,mode)]));
-const files=Object.fromEntries(modes.map(mode=>[mode,midi(score,mode)]));
+const {score,states,files}=arrangement(edits);
+const modes=Object.keys(files);
 const html=await readFile(new URL('preview.html',import.meta.url),'utf8');
-const data={score,states,midi:Object.fromEntries(modes.map(mode=>[mode,files[mode].toString('base64')]))};
+const data={score,states,midi:Object.fromEntries(modes.map(mode=>[mode,Buffer.from(files[mode]).toString('base64')]))};
 const page=html.replace('<!-- SCORE -->',()=>`<script>const DATA=${JSON.stringify(data)};</script>`);
 await mkdir(out);
 await Promise.all([
