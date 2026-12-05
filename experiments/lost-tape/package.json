@@ -1,0 +1,1 @@
+{"name":"brick-yard-lost-tape","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test tape.test.mjs","build":"node build.mjs"},"dependencies":{"wavefile":"11.0.0"},"devDependencies":{"esbuild":"0.28.0"}}
