@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost Tape · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;background:#181617;color:#f5eee3;font:16px/1.45 system-ui,sans-serif;--cream:#f1ce8e;--mint:#9af5cb;--rose:#f79797;--dim:#cbbebe;--panel:#242023}
+*{box-sizing:border-box}body{margin:0}main{max-width:1010px;margin:auto;padding:clamp(12px,4vw,34px)}
+h1{font:750 clamp(3rem,11vw,7rem)/.94 Georgia,serif;letter-spacing:-.05em;margin:.12em 0}
+h2{font-size:1.12rem;margin:0 0 .5rem}p{margin:.35rem 0 .85rem}.sub,.meta,.legend{color:var(--dim)}.sub{max-width:58ch}
+.kicker,.meta,.id{font:600 .82rem/1.4 ui-monospace,monospace}.kicker{letter-spacing:.14em;color:var(--cream)}
+.board{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:12px}
+.panel{background:var(--panel);border:1px solid #624d51;border-radius:12px;min-width:0;padding:clamp(10px,2.2vw,22px)}
+.actions,.tags{display:flex;flex-wrap:wrap;gap:.45rem;margin:.52rem 0;align-items:center}.tags{padding:0;list-style:none}
+button{font:inherit;border:1px solid #977d7f;background:#3c3335;color:inherit;border-radius:6px;min-height:44px;padding:.45rem .67rem;cursor:pointer}
+button[aria-pressed=true]{color:#161c19;background:var(--mint);border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
+button.primary{color:#251609;background:var(--cream);border-color:var(--cream);font-weight:bold}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tag{border:1px solid #806267;border-radius:4px;padding:.25rem .4rem;color:var(--cream);font-family:ui-monospace,monospace}
+svg{width:100%;height:auto;display:block;border:1px solid #624d51;background:#181416;border-radius:7px}
+#status{min-height:1.5rem;color:var(--cream)}#read{color:var(--mint);font-weight:700}.legend{font-size:.83rem}.mint{color:var(--mint)}.rose{color:var(--rose)}
+@media(max-width:650px){.board{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<header><p class="kicker">BRICK//YARD / ACOUSTIC RECOVERY NO. 02</p><h1>Lost Tape</h1>
+<p class="sub">Six fragments make one 4.5-second recording. Two came in backwards, and there is one convincing impostor. Inspect the last 8 ms of your tape against the start of a candidate. Join only if all 128 samples match.</p></header>
+<div class="board">
+<section class="panel"><h2>Recovery tray</h2>
+<p id="progress" class="meta"></p><ol id="chain" class="tags" aria-label="Joined fragment order"></ol>
+<div class="actions"><button id="undo" type="button">Undo join</button><button id="reset" type="button">Reset case</button></div>
+<h2>Loose fragments</h2><div class="actions" id="pool" aria-label="Loose fragments"></div>
+<div class="actions"><button id="reverse" type="button" aria-pressed="false">Reverse candidate</button><button id="hear" type="button">Hear candidate</button></div></section>
+<section class="panel"><h2>Seam evidence</h2><p class="meta" id="pair"></p>
+<svg viewBox="0 0 384 130" role="img" aria-label="Magnified end of joined tape and start of candidate in the current orientation"><path d="M0 65H384" stroke="#866b70"/>
+<polyline id="tail" fill="none" stroke="#9af5cb" stroke-width="4"></polyline>
+<polyline id="head" fill="none" stroke="#f79797" stroke-width="2" stroke-dasharray="4 3"></polyline></svg>
+<p class="legend"><span class="mint">Solid mint: tape end.</span> <span class="rose">Dashed pink: candidate start.</span></p>
+<p id="read"></p><div class="actions"><button id="join" class="primary" type="button">Join this seam</button><button id="play" type="button">Hear joined tape</button><button id="save" type="button">Save verified WAV</button></div>
+<p id="status" role="status">Start with the leader already on the bench.</p></section>
+</div>
+<p class="legend">This is a synthetic PCM recovery case, not a tool for repairing arbitrary files. Everything runs offline.</p>
+</main><!--APP--></html>
