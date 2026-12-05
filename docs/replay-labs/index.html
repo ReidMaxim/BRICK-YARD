@@ -1,0 +1,539 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Replay Labs Arcade</title>
+<style>
+:root{color-scheme:dark;--ink:#0b1012;--panel:#172024;--line:#32454a;--text:#e7f2ea;--muted:#a5b7b5;--lime:#c8fb50}
+*{box-sizing:border-box}body{margin:0;background:#0b1012;color:var(--text);font:15px/1.5 system-ui,sans-serif}
+main{max-width:990px;margin:auto;padding:16px}header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:clamp(26px,6vw,50px);line-height:1.05;letter-spacing:-.04em;margin:0}header p{margin:4px 0 0;color:var(--muted)}#canvas.aim{touch-action:none;cursor:crosshair}#island-range{display:flex;gap:12px;flex-wrap:wrap}#island-range input{accent-color:var(--lime);max-width:38vw}#map-details{font-size:13px;color:var(--muted)}small{color:var(--lime);font:700 11px/1.2 monospace;letter-spacing:.15em}
+button,select,input::file-selector-button{font:inherit;border:1px solid var(--line);background:#1a292d;color:var(--text);border-radius:7px;padding:7px 10px;min-height:38px}
+button:not(:disabled),select,input[type=range]{cursor:pointer}button:disabled{opacity:.5}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button.primary,button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#14210a;font-weight:750}nav,.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:11px;background:#101619}
+section{margin-top:10px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px}
+p{margin:5px 0}#notice,#origin,#lap-detail{color:var(--muted)}#notice{min-height:1.5em}#timebar{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:8px 0}
+#seek{width:100%;accent-color:var(--lime)}select{max-width:min(100%,17em)}input[type=file]{max-width:100%}
+#touch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
+#touch button{min-width:0;touch-action:none;user-select:none;min-height:46px;font-weight:700;padding:5px}
+#touch button:active{background:var(--lime);color:#132000}label{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important}#clock,#timestamp{font:600 13px monospace}footer{font-size:12px;color:var(--muted);margin-top:10px}
+@media(max-width:440px){main{padding:10px}section{padding:8px}#timebar{grid-template-columns:1fr}header{align-items:flex-start}}
+</style></head><body><main>
+<header><div><small>FIELD PROTOTYPE / ARCADE</small><h1>REPLAY LABS</h1><p>Human input. Beautiful chaos.</p></div>
+<nav aria-label="Mode"><label>Experiment <select id="experiment"><option value="ghost-circuit">01 Ghost Circuit</option><option value="island-shot">02 Island Shot</option></select></label><button id="tab-drive" aria-pressed="true">Drive</button><button id="tab-studio" aria-pressed="false">Replay Studio</button></nav></header>
+<canvas id="canvas" width="900" height="520" role="img" aria-label="Top-down oval with checkpoints and colored replay trails"></canvas>
+<section id="drive" aria-label="Drive controls">
+<div class="row"><button class="primary" id="start">Start attempt</button><button id="stop">Stop and keep</button><button id="save" disabled>Save attempt JSON</button><span id="clock">0.00 s · 0/4 gates</span></div>
+<p id="lap-detail">Keyboard: arrows or WASD. Touch: hold throttle and steer.</p>
+<div id="touch" aria-label="Touch steering"><button data-action="left">← Left</button><button data-action="right">Right →</button><button data-action="brake">Brake</button><button class="primary" data-action="go">Throttle</button></div>
+</section>
+<section id="island" hidden aria-label="Island Shot controls">
+<div class="row"><button class="primary" id="launch">Launch shot</button><button id="save-shot" disabled>Save shot JSON</button></div>
+<div id="island-range"><label>Aim <input type="range" id="aim-angle" min="-49" max="49" value="0" step="1"><output id="aim-value">0°</output></label>
+<label>Power <input type="range" id="aim-power" min="10" max="100" value="58" step="1"><output id="power-value">58%</output></label></div>
+<p id="shot-detail">Tap or drag the course to aim, or use the sliders. Then launch.</p>
+</section>
+<section id="studio" hidden aria-label="Replay Studio">
+<div class="row"><label>Demo size <select id="amount"><option>10</option><option selected>100</option><option>1000</option></select></label><button class="primary" id="demo">Load synthetic runs</button><button id="clear-synthetic">Clear synthetic</button><button id="export">Save visible set</button></div>
+<div class="row"><label>Import replay JSON <input id="files" type="file" accept=".json,application/json" multiple></label></div>
+<div id="timebar"><span id="timestamp"></span><input type="range" id="seek" min="0" max="0" step="1" value="0" aria-label="Replay time"></div>
+<div class="row"><button id="play">Play</button><label>Speed <select id="speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
+<label>Origin <select id="filter"><option value="all">All</option><option value="synthetic">Synthetic</option><option value="local">Driven here</option><option value="imported">Imported</option></select></label>
+<label>Highlight <select id="highlight"><option value="">No highlight</option></select></label>
+<label>Trail <select id="trail"><option value="35">Short</option><option selected value="76">Medium</option><option value="155">Long</option></select></label>
+<label>Opacity <select id="opacity"><option value=".34">Low</option><option selected value=".55">Medium</option><option value=".9">High</option></select></label></div>
+<div class="row" id="island-options" hidden><label><input type="checkbox" id="landing-map"> Landing heatmap</label><span id="map-details"></span></div><p id="origin"></p><p id="stats"></p></section>
+<p id="notice" role="status" aria-live="polite">Runs stay on this device. Save JSON to keep them after closing the page.</p>
+<footer>No accounts, network, screen recording, or uploads. Imported scores are not independently verified.</footer>
+</main><script>(()=>{'use strict';const modules=Object.create(null),cache=Object.create(null);function load(id){if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Unknown module');const m=cache[id]={exports:{}};modules[id](m,m.exports,load);return m.exports;}
+modules["./replay.cjs"]=function(module,exports,require){
+'use strict';
+const TICK_HZ=60, INTERVAL=3, TAU=Math.PI*2;
+const cap=(v,a,b)=>Math.min(b,Math.max(a,v));
+const wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI;
+const angle=(a,b,k)=>wrap(a+wrap(b-a)*k);
+const seq=(x)=>JSON.stringify(x);
+const throwIf=(v,m)=>{if(v)throw new Error(m);};
+const finite=(v,m)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=m;
+const token=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,47}$/.test(x);
+function record(config,{id,source,seed=1}){
+  const {game,gameVersion,map,limit}=config;
+  const objects=config.objects.slice(), states=[],events=[];
+  let closed=false;
+  const sample=(tick,pose,force=false)=>{
+    if(closed||(!force&&tick%INTERVAL!==0)||states.at(-1)?.[0]===tick)return;
+    const echoes=pose.map(v=>Number(v.toFixed(6))); states.push([tick,...echoes]);
+  };
+  return {sample,event:(tick,type,x,y,n=0)=>{
+    if(!closed)events.push([tick,type,Number(x.toFixed(3)),Number(y.toFixed(3)),n]);
+  }, finish(tick,status,pose){
+    throwIf(closed,'Recorder already finished'); sample(tick,pose,true); closed=true;
+    return {version:1,id,source,game,gameVersion,map,seed,tickHz:TICK_HZ,limit,objects,status,ticks:tick,states,events};
+  }};
+}
+const KEYS=['version','id','source','game','gameVersion','map','seed','tickHz','limit','objects','status','ticks','states','events'];
+function validate(r,config){
+  throwIf(!r||typeof r!=='object'||Array.isArray(r)||KEYS.some(k=>!Object.hasOwn(r,k))||Object.keys(r).length!==KEYS.length,'Invalid attempt fields');
+  throwIf(r.version!==1||r.tickHz!==TICK_HZ||r.game!==config.game||r.gameVersion!==config.gameVersion||r.map!==config.map||r.limit!==config.limit,'Unsupported recording or challenge version');
+  throwIf(!token(r.id)||!['local','synthetic'].includes(r.source)||!Number.isInteger(r.seed)||r.seed<0||r.seed>0xffffffff,'Invalid attempt metadata');
+  throwIf(!['complete','timeout','stopped'].includes(r.status)||!Number.isInteger(r.ticks)||r.ticks<1||r.ticks>config.limit||(r.status==='timeout'&&r.ticks!==config.limit),'Invalid termination');
+  throwIf(!Array.isArray(r.objects)||seq(r.objects)!==seq(config.objects)||r.objects.length<1||r.objects.length>8,'Unexpected tracked objects');
+  throwIf(!Array.isArray(r.states)||r.states.length!==1+Math.ceil(r.ticks/INTERVAL),'Wrong snapshot count');
+  r.states.forEach((s,i)=>{
+    throwIf(!Array.isArray(s)||s.length!==1+r.objects.length*3||s[0]!==Math.min(i*INTERVAL,r.ticks),'Invalid sample ordering');
+    for(let o=0;o<r.objects.length;o++)throwIf(!finite(s[1+o*3],config.bounds)||!finite(s[2+o*3],config.bounds)||!finite(s[3+o*3],Math.PI+0.001),'Invalid sample values');
+  });
+  throwIf(!Array.isArray(r.events)||r.events.length>Math.min(400,r.ticks*2+1),'Too many events');
+  let prior=-1;
+  for(const e of r.events){
+    throwIf(!Array.isArray(e)||e.length!==5||!Number.isInteger(e[0])||e[0]<prior||e[0]>r.ticks||!config.events.includes(e[1])||!finite(e[2],config.bounds)||!finite(e[3],config.bounds)||!Number.isInteger(e[4])||Math.abs(e[4])>5000,'Invalid event'); prior=e[0];
+  }
+  if(config.check)config.check(r,throwIf);
+  return Object.fromEntries(KEYS.map(k=>[k,r[k]]));
+}
+function position(r,tick,obj=0){
+  const t=cap(tick,0,r.ticks), i=Math.min(Math.floor(t/INTERVAL),r.states.length-1);
+  const a=r.states[i], b=r.states[Math.min(i+1,r.states.length-1)],j=1+obj*3;
+  const f=b[0]===a[0]?0:(t-a[0])/(b[0]-a[0]);
+  return [a[j]+(b[j]-a[j])*f,a[j+1]+(b[j+1]-a[j+1])*f,angle(a[j+2],b[j+2],f)];
+}
+function stats(rows){
+  const completed=rows.filter(x=>x.status==='complete').map(x=>x.ticks/TICK_HZ).sort((a,b)=>a-b);
+  const n=completed.length, avg=n?completed.reduce((a,b)=>a+b,0)/n:null;
+  return {attempts:rows.length,finishes:n,fastest:completed[0]??null,mean:avg,
+    median:n?(completed[Math.floor((n-1)/2)]+completed[Math.floor(n/2)])/2:null,
+    contacts:rows.reduce((n,r)=>n+r.events.filter(e=>e[1]==='contact').length,0)};
+}
+module.exports={TICK_HZ,INTERVAL,TAU,cap,wrap,record,validate,position,stats};
+
+};
+modules["./ghost.cjs"]=function(module,exports,require){
+'use strict';
+const {cap,wrap,record,validate}=require('./replay.cjs');
+const W=900,H=520,CX=450,CY=260,RX=300,RY=170;
+const WIDTH=[0.80,1.20], GATES=[Math.PI/2,Math.PI,Math.PI*1.5,Math.PI*2];
+const A={go:1,brake:2,left:4,right:8};
+const config={game:'ghost-circuit',gameVersion:1,map:'oval-alpha-1',limit:2100,objects:['car'],bounds:1800,events:['gate','contact','finish'],check(r,fail){
+  const gates=r.events.filter(e=>e[1]==='gate');
+  fail(gates.length>4||gates.some((e,i)=>e[4]!==i+1||(i&&e[0]<=gates[i-1][0])),'Checkpoint order is invalid');
+  const finish=r.events.filter(e=>e[1]==='finish');
+  fail(r.status==='complete'&&(gates.length!==4||finish.length!==1||finish[0][0]!==r.ticks||gates[3][0]!==r.ticks),'Missing finish evidence');
+  fail(r.status!=='complete'&&(finish.length||gates.length===4),'Unexpected finish evidence');
+}};
+const pose=s=>[s.x,s.y,s.a];
+const phase=(x,y)=>Math.atan2((y-CY)/RY,(x-CX)/RX);
+function newRun({id,source='local',seed=1}){
+  const s={x:CX+RX,y:CY,a:Math.PI/2,v:0,t:0,gate:0,theta:0,contactAt:-60,status:null,result:null};
+  const recorder=record(config,{id,source,seed}); recorder.sample(0,pose(s));
+  function close(status){
+    if(s.status||s.t===0)return;
+    s.status=status; s.result=recorder.finish(s.t,status,pose(s));
+  }
+  function step(input){
+    if(s.status)return s;
+    s.t++;
+    const steer=(input&A.right?1:0)-(input&A.left?1:0);
+    const thrust=(input&A.go?0.103:0)-(input&A.brake?0.165:0);
+    s.v=cap((s.v+thrust)*(input&A.go?0.992:0.979),0,5.4);
+    s.a=wrap(s.a+steer*(0.020+Math.min(s.v,4)*0.009));
+    s.x+=Math.cos(s.a)*s.v; s.y+=Math.sin(s.a)*s.v;
+    const dx=(s.x-CX)/RX,dy=(s.y-CY)/RY,r=Math.hypot(dx,dy);
+    if(r<WIDTH[0]||r>WIDTH[1]){
+      const q=cap(r,WIDTH[0]+.018,WIDTH[1]-.018)/(r||1);
+      s.x=CX+dx*RX*q;s.y=CY+dy*RY*q;s.v*=.65;
+      if(s.t-s.contactAt>=14){s.contactAt=s.t;recorder.event(s.t,'contact',s.x,s.y);}
+    }
+    const now=phase(s.x,s.y);
+    s.theta+=wrap(now-wrap(s.theta));
+    if(s.gate<4&&s.theta>=GATES[s.gate]){
+      s.gate++;recorder.event(s.t,'gate',s.x,s.y,s.gate);
+      if(s.gate===4){recorder.event(s.t,'finish',s.x,s.y);close('complete');}
+    }
+    if(!s.status&&s.t>=config.limit)close('timeout');
+    if(!s.status)recorder.sample(s.t,pose(s));
+    return s;
+  }
+  return {state:s,step,stop:()=>close('stopped')};
+}
+function rng(seed){let a=seed>>>0;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
+function synthetic(seed=1){
+  const random=rng(seed),run=newRun({source:'synthetic',seed,id:'sim-'+seed});
+  const widen=.88+.24*random(), cruise=2.9+2.6*random(), phaseBias=random()*6.28, wobble=random()*.10;
+  const fail=(seed%13===0);
+  while(!run.state.status){
+    const s=run.state,t=s.theta, p=t+.16+.075*s.v;
+    const radius=widen+wobble*Math.sin(3*p+phaseBias);
+    const target=Math.atan2(CY+RY*radius*Math.sin(p)-s.y,CX+RX*radius*Math.cos(p)-s.x);
+    const error=wrap(target-s.a);
+    const pedal=(fail&&s.t>240)?A.brake:s.v<cruise?A.go:0;
+    run.step(pedal|(error>.024?A.right:error<-.024?A.left:0));
+  }
+  return validate(run.state.result,config);
+}
+module.exports={W,H,CX,CY,RX,RY,WIDTH,GATES,A,config,newRun,synthetic,phase};
+
+};
+modules["./island.cjs"]=function(module,exports,require){
+'use strict';
+const {cap,wrap,record,validate}=require('./replay.cjs');
+const W=900,H=520,START=[130,260],FLAG=[730,270],ISLAND=[75,58];
+const config={game:'island-shot',gameVersion:1,map:'island-alpha-1',limit:480,
+  objects:['ball','shadow'],bounds:3000,events:['land-island','land-water'],
+  check(r,fail){
+    const events=r.events;
+    fail(r.status==='complete'&&(events.length!==1||events[0][0]!==r.ticks),'Missing landing event');
+    fail(r.status!=='complete'&&events.length!==0,'Unexpected landing event');
+    if(events.length){
+      const e=events[0],p=r.states.at(-1);
+      fail(Math.abs(e[2]-p[4])>.001||Math.abs(e[3]-p[5])>.001,'Landing does not match ground position');
+      fail(Math.abs(e[4]-distance(e[2],e[3]))>1,'Invalid landing score');
+      const radius=Math.hypot((e[2]-FLAG[0])/ISLAND[0],(e[3]-FLAG[1])/ISLAND[1]);
+      if(Math.abs(radius-1)>.00005)fail((e[1]==='land-island')!==(radius<1),'Landing type does not match the island');
+    }
+  },
+};
+const distance=(x,y)=>Math.round(Math.hypot(x-FLAG[0],y-FLAG[1]));
+const onIsland=(x,y)=>Math.hypot((x-FLAG[0])/ISLAND[0],(y-FLAG[1])/ISLAND[1])<=1;
+function newShot({id,source='local',seed=1,power=.58,heading=0}){
+  if(!Number.isFinite(power)||!Number.isFinite(heading))throw Error('Invalid shot setting');
+  power=cap(power,.1,1);heading=cap(heading,-.85,.85);
+  const velocity=1.05+4.0*power;
+  const s={x:START[0],y:START[1],h:0,vx:Math.cos(heading)*velocity,vy:Math.sin(heading)*velocity,
+    vz:4.15+5.65*power,t:0,status:null,result:null};
+  const recorder=record(config,{id,source,seed});
+  const pose=()=>[s.x,s.y-s.h*.64,wrap(heading),s.x,s.y,0];
+  recorder.sample(0,pose());
+  function close(status){
+    if(s.status||!s.t)return;
+    s.status=status;s.result=recorder.finish(s.t,status,pose());
+  }
+  function step(){
+    if(s.status)return s;
+    s.t++;s.vy+=.00066;s.vx-=.00038;s.x+=s.vx;s.y+=s.vy;s.h+=s.vz;s.vz-=.086;
+    if(s.h<=0){
+      s.h=0;recorder.event(s.t,onIsland(s.x,s.y)?'land-island':'land-water',s.x,s.y,distance(s.x,s.y));close('complete');
+    }else if(s.t>=config.limit)close('timeout');
+    else recorder.sample(s.t,pose());
+    return s;
+  }
+  return {state:s,step,stop:()=>close('stopped')};
+}
+function synthetic(seed){
+  // Independent simple seed mapping: one shared wind/target, varied input only.
+  const jitter=(Math.imul(seed,2654435761)>>>0)/4294967296;
+  const turn=(Math.imul(seed^0xcafe,1597334677)>>>0)/4294967296;
+  const q=newShot({id:'island-sim-'+seed,source:'synthetic',seed,power:.38+jitter*.45,heading:(turn-.5)*.42});
+  while(!q.state.status)q.step();
+  return validate(q.state.result,config);
+}
+module.exports={W,H,START,FLAG,ISLAND,config,newShot,synthetic,distance,onIsland};
+
+};
+modules["./island-view.cjs"]=function(module,exports,require){
+'use strict';
+const I=require('./island.cjs');
+const {position}=require('./replay.cjs');
+const [sx,sy]=I.START,[fx,fy]=I.FLAG,[rx,ry]=I.ISLAND;
+function oval(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
+function terrain(c){
+  const water=c.createLinearGradient(0,0,900,520);water.addColorStop(0,'#102629');water.addColorStop(1,'#193542');
+  c.fillStyle=water;c.fillRect(0,0,900,520);
+  c.strokeStyle='#25434b';c.lineWidth=1;
+  c.beginPath();for(let y=18;y<520;y+=26)for(let x=(Math.floor(y/26)%2)*23+16;x<900;x+=45){c.moveTo(x,y);c.quadraticCurveTo(x+7,y-2,x+15,y);}
+  c.stroke();
+  oval(c,fx,fy,rx+15,ry+12);c.fillStyle='#214f56';c.fill();
+  oval(c,fx,fy,rx,ry);c.fillStyle='#747d55';c.fill();c.strokeStyle='#d1c68b';c.lineWidth=2;c.stroke();
+  oval(c,fx,fy,rx-9,ry-9);c.fillStyle='#435a37';c.fill();
+  c.strokeStyle='#87a766';c.lineWidth=1;c.setLineDash([4,5]);oval(c,fx,fy,26,19);c.stroke();c.setLineDash([]);
+  c.fillStyle='#c8fb50';c.fillRect(fx-1,fy-35,2,35);c.beginPath();c.moveTo(fx,fy-35);c.lineTo(fx+22,fy-28);c.lineTo(fx,fy-23);c.fill();
+  c.fillStyle='#233d42';c.strokeStyle='#91ac9b';c.lineWidth=2;c.fillRect(sx-42,sy-35,84,70);c.strokeRect(sx-42,sy-35,84,70);
+  c.strokeStyle='#58746a';c.beginPath();for(let y=sy-30;y<sy+35;y+=10){c.moveTo(sx-40,y);c.lineTo(sx+40,y);}c.stroke();
+  c.fillStyle='#e0eae3';c.font='700 37px system-ui';c.fillText('ISLAND SHOT',40,66);
+  c.fillStyle='#a7cdba';c.font='600 13px monospace';c.fillText('E X P E R I M E N T  /  0 0 2',43,94);
+  c.fillText('TEE 01',sx-25,sy+58);c.fillText('TARGET',fx-26,fy+80);
+}
+function marker(c,r,tick,color,focus=false){
+  const [x,y]=position(r,tick,0),[gx,gy]=position(r,tick,1);c.save();
+  c.globalAlpha*=.56;c.fillStyle='#070e0c';oval(c,gx,gy,focus?6:4,focus?3.5:2.6);c.fill();
+  c.globalAlpha=focus?1:.88;c.fillStyle=color;oval(c,x,y,focus?6:3.5,focus?6:3.5);c.fill();c.restore();
+}
+function live(c,shot,aim){
+  c.save();
+  if(!shot){
+    const len=75+aim.power*154,x=sx+Math.cos(aim.heading)*len,y=sy+Math.sin(aim.heading)*len;
+    c.strokeStyle='#c8fb50';c.lineWidth=3;c.setLineDash([8,6]);c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);c.stroke();c.setLineDash([]);
+    c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.stroke();
+  }
+  const p=shot||{x:sx,y:sy,h:0};
+  const y=p.y-p.h*.64;c.fillStyle='#081317';oval(c,p.x,p.y,6,3.5);c.fill();
+  if(p.h>2){c.strokeStyle='#a6d3b3';c.setLineDash([4,5]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x,y);c.stroke();c.setLineDash([]);}
+  c.fillStyle='#f2ffe3';oval(c,p.x,y,6,6);c.fill();c.restore();
+}
+function landingStats(attempts){
+  const flights=attempts.flatMap(x=>x.events.filter(e=>e[1]==='land-island'||e[1]==='land-water'));
+  const hits=flights.filter(e=>e[1]==='land-island').length;
+  const avg=flights.length?flights.reduce((a,e)=>a+e[4],0)/flights.length:null;
+  const closest=flights.length?Math.min(...flights.map(e=>e[4])):null;
+  return {flights,hits,avg,closest};
+}
+function bins(attempts,tick=Infinity,cell=22){
+  const sums=new Map();let total=0,offscreen=0;
+  for(const r of attempts)for(const e of r.events){
+    if(e[0]>tick||!['land-island','land-water'].includes(e[1]))continue;
+    total++;
+    if(e[2]<0||e[2]>=I.W||e[3]<0||e[3]>=I.H){offscreen++;continue;}
+    const x=Math.floor(e[2]/cell),y=Math.floor(e[3]/cell),key=x+','+y;
+    const bin=sums.get(key)||{x,y,count:0};bin.count++;sums.set(key,bin);
+  }
+  return {cells:[...sums.values()],total,offscreen};
+}
+function heatmap(c,attempts){
+  const {cells}=bins(attempts);
+  const max=Math.max(1,...cells.map(b=>b.count));
+  c.save();
+  for(const b of cells){
+    c.fillStyle=`rgba(251,${114+Math.round(115*b.count/max)},86,${.22+.62*Math.sqrt(b.count/max)})`;
+    c.fillRect(b.x*22,b.y*22,21,21);
+  }
+  c.restore();
+}
+module.exports={terrain,marker,live,landingStats,bins,heatmap};
+
+};
+modules["./draw.cjs"]=function(module,exports,require){
+'use strict';
+const {position,cap}=require('./replay.cjs');
+const g=require('./ghost.cjs');
+const palette=['#c8fb50','#65eaff','#fa88da','#a696ff','#ffba6d','#63f6ad','#fc6b8a','#8ba9ff','#f3f989','#7ce0c1'];
+function ellipse(c,ratio){c.beginPath();c.ellipse(g.CX,g.CY,g.RX*ratio,g.RY*ratio,0,0,Math.PI*2);}
+function scenery(c){
+  c.fillStyle='#101619';c.fillRect(0,0,g.W,g.H);
+  c.strokeStyle='#172327';c.lineWidth=1;c.beginPath();
+  for(let x=10;x<g.W;x+=24){c.moveTo(x,0);c.lineTo(x,g.H);}
+  for(let y=5;y<g.H;y+=24){c.moveTo(0,y);c.lineTo(g.W,y);}c.stroke();
+  ellipse(c,g.WIDTH[1]);c.fillStyle='#1e292d';c.fill();c.strokeStyle='#607578';c.lineWidth=2;c.stroke();
+  ellipse(c,g.WIDTH[0]);c.fillStyle='#10191b';c.fill();c.strokeStyle='#465b60';c.stroke();
+  ellipse(c,1);c.strokeStyle='#405455';c.lineWidth=1;c.setLineDash([5,11]);c.stroke();c.setLineDash([]);
+  c.font='600 12px monospace';c.textAlign='center';
+  g.GATES.forEach((a,i)=>{const x=Math.cos(a)*g.RX,y=Math.sin(a)*g.RY;
+    c.lineWidth=i===3?3:1.5;c.strokeStyle=i===3?'#d8fb95':'#668890';c.beginPath();c.moveTo(g.CX+x*.8,g.CY+y*.8);c.lineTo(g.CX+x*1.2,g.CY+y*1.2);c.stroke();
+    const ratio=i===3?1.27:.69;c.fillStyle=i===3?'#d8fb95':'#94aeb2';c.fillText(i===3?'START':`GATE 0${i+1}`,g.CX+x*ratio,g.CY+y*ratio+4);
+  });
+  c.fillStyle='#dcece5';c.font='700 43px system-ui';c.fillText('GHOST CIRCUIT',g.CX,g.CY-11);
+  c.fillStyle='#9ab5ad';c.font='600 14px monospace';c.fillText('E X P E R I M E N T  /  0 0 1',g.CX,g.CY+23);
+}
+function car(c,[x,y,a],color,focus=false){
+  c.save();c.translate(x,y);c.rotate(a);c.fillStyle=color;c.strokeStyle=focus?'#fff':'#142324';c.lineWidth=focus?2:1;
+  c.beginPath();c.moveTo(10,0);c.lineTo(-7,-5);c.lineTo(-5,0);c.lineTo(-7,5);c.closePath();c.fill();c.stroke();c.restore();
+}
+function paint(c,w,h,rows,tick,options={}){
+  const {highlight='',driver=null,stage=null,opacity=.55,history=60,marker=null,overlay=null,live=null,trails=true}=options;
+  c.setTransform(1,0,0,1,0,0);c.fillStyle='#0c1113';c.fillRect(0,0,w,h);
+  const scale=Math.min(w/g.W,h/g.H),ox=(w-g.W*scale)/2,oy=(h-g.H*scale)/2;
+  c.setTransform(scale,0,0,scale,ox,oy);
+  if(stage)c.drawImage(stage,0,0,g.W,g.H);else scenery(c);
+  if(overlay)overlay(c);
+  const drawOne=(r,i,focus)=>{
+    const end=cap(tick,0,r.ticks), begin=Math.max(0,end-history);
+    c.strokeStyle=palette[i%palette.length];c.globalAlpha=focus?1:opacity;c.lineWidth=focus?3.25:(rows.length>150?1.1:1.7);
+    if(trails)c.beginPath();
+    if(trails)for(let t=begin;t<end;t+=5){const [x,y]=position(r,t);t===begin?c.moveTo(x,y):c.lineTo(x,y);}
+    const p=position(r,end);if(trails){begin===end?c.moveTo(p[0],p[1]):c.lineTo(p[0],p[1]);c.stroke();}
+    if(focus||rows.length<=140||i%4===0){
+      c.globalAlpha=focus?1:(end<r.ticks?.85:.38);
+      if(marker)marker(c,r,end,focus?'#fff':palette[i%palette.length],focus);
+      else if(focus||rows.length<60)car(c,p,focus?'#fff':palette[i%palette.length],focus);
+      else {c.fillStyle=palette[i%palette.length];c.fillRect(p[0]-1.7,p[1]-1.7,3.4,3.4);}
+    }
+  };
+  let focused=-1;rows.forEach((r,i)=>{if(r.id===highlight)focused=i;else if(trails)drawOne(r,i,false);});
+  if(focused>=0)drawOne(rows[focused],focused,true);
+  c.globalAlpha=1;
+  if(driver)car(c,[driver.x,driver.y,driver.a],'#c8fb50',true);
+  if(live)live(c);
+  c.setTransform(1,0,0,1,0,0);
+}
+module.exports={scenery,paint,palette};
+
+};
+modules["./app.cjs"]=function(module,exports,require){
+'use strict';
+const G=require('./ghost.cjs'),I=require('./island.cjs'),V=require('./island-view.cjs'),R=require('./replay.cjs'),D=require('./draw.cjs');
+const $=id=>document.getElementById(id), cv=$('canvas'),c=cv.getContext('2d',{alpha:false});
+const catalog={'ghost-circuit':G,'island-shot':I};
+const stages=Object.fromEntries(Object.entries(catalog).map(([name,g])=>{const canvas=document.createElement('canvas');canvas.width=g.W;canvas.height=g.H;(g===I?V.terrain:D.scenery)(canvas.getContext('2d'));return [name,canvas];}));
+const lastByGame=new Map();let game='ghost-circuit',aimPointer=null;
+const adapter=()=>catalog[game], isIsland=()=>adapter()===I;
+const aim=()=>({heading:Number($('aim-angle').value)*Math.PI/180,power:Number($('aim-power').value)/100});
+let mode='drive',run=null,session=0,frameStart=0,debt=0,timeline=0,running=false,rows=[],shown=[],dirty=true,limit=0;
+const keys=new Set(), pointers=new Map(), seen=new Set();
+const map={ArrowUp:'go',w:'go',ArrowDown:'brake',s:'brake',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
+const id=()=>`local-${Date.now().toString(36)}-${(++session).toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
+const status=(s)=>{$('notice').textContent=s;};
+function input(){let n=0;for(const k of keys)n|=G.A[map[k]];for(const k of pointers.values())n|=G.A[k];return n;}
+function clearInput(){keys.clear();pointers.clear();}
+function switchMode(m){
+  if(m!==mode){running=false;clearInput();}
+  mode=m; $('drive').hidden=m!=='drive'||isIsland();$('island').hidden=m!=='drive'||!isIsland();$('studio').hidden=m!=='studio';
+  $('island-options').hidden=!isIsland();$('tab-drive').textContent=isIsland()?'Shoot':'Drive';
+  cv.classList.toggle('aim',isIsland()&&m==='drive');
+  cv.setAttribute('aria-label',isIsland()?'Island Shot: tap or drag to aim; equivalent sliders follow.':'Top-down oval with checkpoints and colored replay trails');
+  $('tab-drive').setAttribute('aria-pressed',String(m==='drive'));
+  $('tab-studio').setAttribute('aria-pressed',String(m==='studio')); dirty=true;
+}
+function rebuild(){
+  const f=$('filter').value,sel=$('highlight').value;
+  const subset=rows.filter(x=>x.data.game===game);
+  shown=subset.filter(x=>f==='all'||f===x.kind).map(x=>x.data);
+  limit=Math.max(0,...shown.map(r=>r.ticks));timeline=R.cap(timeline,0,limit);
+  const h=$('highlight');h.replaceChildren(new Option('No highlight',''));
+  for(const x of shown)h.add(new Option(`${x.id} · ${x.source==='synthetic'?'synthetic':rows.find(z=>z.data===x).kind}`,x.id));h.value=shown.some(x=>x.id===sel)?sel:'';
+  $('seek').max=limit;
+  const s=R.stats(shown),count=(k)=>subset.filter(x=>x.kind===k).length;
+  $('stats').textContent=`${s.attempts} shown · ${s.finishes} finished · fastest ${s.fastest===null?'—':s.fastest.toFixed(2)+' s'} · median ${s.median===null?'—':s.median.toFixed(2)+' s'} · ${s.contacts} contacts`;
+  $('origin').textContent=`Dataset: ${count('synthetic')} synthetic / ${count('local')} driven here / ${count('imported')} imported, unverified.`;
+  if(isIsland()){const f=V.landingStats(shown), map=V.bins(shown);
+    $('stats').textContent=`${s.attempts} shown · ${f.flights.length} landed · ${f.hits} on island · closest ${f.closest===null?'—':f.closest+' wu'} · mean distance ${f.avg===null?'—':f.avg.toFixed(1)+' wu'}`;
+    $('map-details').textContent=`${map.total-map.offscreen} plotted landings; ${map.offscreen} outside the view. Whole visible set, not current time.`;
+  }
+  updateBar();dirty=true;
+}
+function attach(a,kind){
+  if(seen.has(a.id))return false;
+  if(rows.length>=1200)throw Error('This view is limited to 1,200 attempts.');
+  rows.push({kind,data:a});seen.add(a.id);return true;
+}
+function loadDemo(n=Number($('amount').value)){
+  for(const o of rows.filter(x=>x.kind==='synthetic'&&x.data.game===game))seen.delete(o.data.id);
+  rows=rows.filter(x=>x.kind!=='synthetic'||x.data.game!==game);
+  n=R.cap(Number(n)||10,1,Math.min(1000,1200-rows.length));
+  for(let i=1;i<=n;i++)attach(adapter().synthetic(i),'synthetic');
+  timeline=0;rebuild();status(`Loaded ${n} labeled simulation attempts. These are not player submissions.`);
+}
+function clearDemo(){
+  for(const o of rows.filter(x=>x.kind==='synthetic'&&x.data.game===game))seen.delete(o.data.id);
+  rows=rows.filter(x=>x.kind!=='synthetic'||x.data.game!==game);rebuild();status('Removed synthetic attempts from the view.');
+}
+function download(name,value){
+  const u=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+function begin(){
+  if(run&&!run.state.status&&run.state.t){status('Stop the current attempt before starting again.');return;}
+  run=G.newRun({id:id()});debt=0;switchMode('drive');dirty=true;status('Arrow keys / WASD, or hold the touch controls. Pass all four gates.');
+}
+function capture(){
+  const a=R.validate(run.state.result,adapter().config);lastByGame.set(game,a);
+  if(rows.length<1200){attach(a,'local');rebuild();}else status('Studio is full; you can still export the latest attempt.');
+  $('save').disabled=false; $('lap-detail').textContent=a.status==='complete'?`Lap saved in this session: ${(a.ticks/60).toFixed(2)} s.`:`Attempt saved in this session (${a.status}).`;
+  if(isIsland()){const e=a.events[0];$('save-shot').disabled=false;$('launch').disabled=false;
+    $('shot-detail').textContent=e?(e[1]==='land-island'?'On the island! ':'Splash. ')+e[4]+' world units from the flag.':('Shot '+a.status+'.');}
+  dirty=true;
+}
+function updateBar(){
+  $('seek').value=Math.floor(timeline);$('timestamp').textContent=(timeline/60).toFixed(2)+' / '+(limit/60).toFixed(2)+' s';
+  $('play').textContent=running?'Pause':'Play';
+}
+function animate(now){
+  const elapsed=frameStart?Math.min(.10,(now-frameStart)/1000):0;frameStart=now;
+  if(mode==='drive'&&run&&!run.state.status){
+    debt+=elapsed*60;
+    while(debt>=1&&!run.state.status){run.step(isIsland()?0:input());debt--;}
+    if(run.state.status)capture();
+    if(!isIsland()&&(run.state.t%6===0||run.state.status))$('clock').textContent=`${(run.state.t/60).toFixed(2)} s · ${run.state.gate}/4 gates`;
+    dirty=true;
+  }
+  if(mode==='studio'&&running){timeline=Math.min(limit,timeline+elapsed*60*Number($('speed').value));if(timeline>=limit)running=false;updateBar();dirty=true;}
+  if(dirty){
+    dirty=false;
+    const stage=stages[game];
+    if(mode==='drive'){
+      if(isIsland())D.paint(c,cv.width,cv.height,[],0,{stage,live:ctx=>V.live(ctx,run?.state,aim())});
+      else D.paint(c,cv.width,cv.height,[],0,{driver:run?.state??{x:G.CX+G.RX,y:G.CY,a:Math.PI/2},stage});
+    }else{
+      const landing=isIsland()&&$('landing-map').checked;
+      D.paint(c,cv.width,cv.height,shown,timeline,{highlight:$('highlight').value,stage,history:Number($('trail').value),opacity:Number($('opacity').value),marker:isIsland()?V.marker:null,overlay:landing?ctx=>V.heatmap(ctx,shown):null,trails:!landing});
+    }
+  }
+  requestAnimationFrame(animate);
+}
+$('start').onclick=begin;$('stop').onclick=()=>{if(run&&!run.state.status&&run.state.t){run.stop();capture();}else status('Start an attempt first.');};
+function saveLast(){const last=lastByGame.get(game);if(last)download(last.id+'.replay.json',last);}
+$('save').onclick=$('save-shot').onclick=saveLast;
+$('launch').onclick=()=>{if(run&&!run.state.status)return;run=I.newShot({id:id(),...aim()});debt=0;$('launch').disabled=true;$('shot-detail').textContent='In flight…';dirty=true;};
+$('experiment').onchange=()=>{
+  if(run&&!run.state.status&&run.state.t){run.stop();capture();}
+  game=$('experiment').value;run=null;debt=0;timeline=0;running=false;clearInput();$('filter').value='all';
+  $('save').disabled=!lastByGame.has('ghost-circuit');$('save-shot').disabled=!lastByGame.has('island-shot');$('launch').disabled=false;
+  $('clock').textContent='0.00 s · 0/4 gates';$('shot-detail').textContent='Tap or drag the course to aim, or use the sliders. Then launch.';
+  switchMode(mode);rebuild();status(isIsland()?'One island. One shot. Replays are kept separate from Ghost Circuit.':'Ghost Circuit and Island Shot have separate replay sets.');
+};
+function refreshAim(){const a=aim();$('aim-value').textContent=$('aim-angle').value+'°';$('power-value').textContent=Math.round(a.power*100)+'%';if(run?.state.status)run=null;dirty=true;}
+$('aim-angle').oninput=$('aim-power').oninput=refreshAim;
+$('landing-map').onchange=()=>dirty=true;
+function aimAt(e){const box=cv.getBoundingClientRect(),x=(e.clientX-box.left)*I.W/box.width,y=(e.clientY-box.top)*I.H/box.height;
+  const dx=x-I.START[0],dy=y-I.START[1];if(dx<10)return;
+  $('aim-angle').value=String(Math.round(R.cap(Math.atan2(dy,dx)*180/Math.PI,-49,49)));
+  $('aim-power').value=String(Math.round(R.cap(Math.hypot(dx,dy)/10.35,10,100)));refreshAim();}
+cv.addEventListener('pointerdown',e=>{if(!isIsland()||mode!=='drive'||(run&&!run.state.status))return;aimPointer=e.pointerId;cv.setPointerCapture(e.pointerId);aimAt(e);});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===aimPointer)aimAt(e);});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(name,e=>{if(e.pointerId===aimPointer)aimPointer=null;});
+$('export').onclick=()=>{if(shown.length)download(game+'-replay-set.json',shown);else status('There are no visible attempts to export.');};
+$('tab-drive').onclick=()=>switchMode('drive');$('tab-studio').onclick=()=>{
+  if(run&&!run.state.status&&run.state.t){run.stop();capture();}switchMode('studio');rebuild();
+};
+$('demo').onclick=()=>loadDemo();$('clear-synthetic').onclick=clearDemo;$('filter').onchange=rebuild;$('highlight').onchange=()=>dirty=true;
+$('seek').oninput=()=>{running=false;timeline=Number($('seek').value);updateBar();dirty=true;};
+$('trail').oninput=$('opacity').oninput=()=>dirty=true;
+$('play').onclick=()=>{if(!limit){status('Load attempts first.');return;}if(timeline>=limit)timeline=0;running=!running;updateBar();};
+$('files').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;const target=game,config=adapter().config;
+  try{
+    if(files.length>20||files.reduce((a,b)=>a+b.size,0)>16_000_000)throw Error('Import up to 20 JSON files and 16 MB total.');
+    const accepted=new Map();
+    for(const f of files){const data=JSON.parse(await f.text()),batch=Array.isArray(data)?data:[data];
+      if(!batch.length||batch.length>1200)throw Error('Invalid batch size.');
+      for(const a of batch){const v=R.validate(a,config);if(!seen.has(v.id)&&!accepted.has(v.id))accepted.set(v.id,v);}
+    }
+    if(game!==target)throw Error('Experiment changed while reading files.');
+    if(rows.length+accepted.size>1200)throw Error('This view is limited to 1,200 attempts.');
+    for(const a of accepted.values())attach(a,a.source==='synthetic'?'synthetic':'imported');
+    rebuild();status(`Loaded ${accepted.size} new attempts. Duplicate IDs were skipped.`);
+  }catch(err){status('Import rejected: '+err.message);}
+};
+window.addEventListener('keydown',e=>{
+  const action=map[e.key]||map[e.key.toLowerCase()];
+  if(mode==='drive'&&!isIsland()&&action&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();keys.add(e.key.toLowerCase() in map?e.key.toLowerCase():e.key);}
+});
+window.addEventListener('keyup',e=>{keys.delete(e.key);keys.delete(e.key.toLowerCase());});
+window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
+for(const b of document.querySelectorAll('[data-action]')){const remove=e=>{pointers.delete(e.pointerId);};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.action);});
+  for(const e of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(e,remove);
+}
+window.ReplayLab=Object.freeze({
+  observe:()=>({mode,game,tick:run?.state.t??0,x:run?.state.x,y:run?.state.y,heading:run?.state.a,speed:run?.state.v,theta:run?.state.theta,gates:run?.state.gate,status:run?.state.status,attempts:rows.filter(x=>x.data.game===game).length,allAttempts:rows.length,timeline,map:V.bins(isIsland()?shown:[]),stats:isIsland()?V.landingStats(shown):R.stats(shown)}),
+  bench(count){
+    const a=Array.from({length:count},(_,i)=>adapter().synthetic(i+1)), samples=[],stage=stages[game];
+    for(let i=0;i<40;i++){const s=performance.now();D.paint(c,cv.width,cv.height,a,70+i*6,{stage,marker:isIsland()?V.marker:null});if(i>=5)samples.push(performance.now()-s);}
+    samples.sort((a,b)=>a-b);dirty=true;return {count,median:samples[17],p95:samples[33],width:cv.width,height:cv.height,n:samples.length};
+  },
+  portrait(tick,count){
+    if(!Number.isInteger(count)||count<1||count>1000)throw Error('Invalid render count');
+    const src=shown.slice(0,count), f=R.stats(src);
+    const p=document.createElement('canvas');p.width=1080;p.height=1920;const ctx=p.getContext('2d',{alpha:false});
+    D.paint(ctx,p.width,p.height,src,tick,{stage:stages[game],history:95,marker:isIsland()?V.marker:null});
+    ctx.fillStyle='#111c1d';ctx.fillRect(68,140,944,430);ctx.fillRect(68,1370,944,306);
+    ctx.fillStyle='#c8fb50';ctx.font='700 44px monospace';ctx.fillText(isIsland()?'REPLAY LABS  /  EXP. 002':'REPLAY LABS  /  EXP. 001',108,230);
+    ctx.fillStyle='#e7f0e7';ctx.font='750 104px system-ui';ctx.fillText(isIsland()?'Island Shot':'Ghost Circuit',100,390);
+    const synthetic=src.length>0&&src.every(r=>r.source==='synthetic');
+    ctx.fillStyle='#bee1d2';ctx.font='600 35px monospace';ctx.fillText(synthetic?'SYNTHETIC TEST RUNS':'LOCAL / IMPORTED · UNVERIFIED',109,490);
+    ctx.fillStyle='#e7f0e7';ctx.font='700 53px system-ui';ctx.fillText(isIsland()?`${f.attempts} shots / ${V.landingStats(src).hits} on island`:`${f.attempts} attempts  /  ${f.finishes} finishes`,110,1490);
+    ctx.fillStyle='#c8fb50';ctx.font='600 35px monospace';ctx.fillText(`Replay ${(tick/60).toFixed(2)} s`,110,1590);
+    return p.toDataURL('image/png').split(',')[1];
+  }
+});
+switchMode('drive');rebuild();requestAnimationFrame(animate);
+
+};
+load('./app.cjs');})();</script></body></html>
