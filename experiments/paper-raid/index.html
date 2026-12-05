@@ -33,7 +33,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <div class="layout">
 <section class="card"><h2>Read the deck</h2>
 <div class="actions"><button class="primary" id="sample" type="button">Load 5 sample cards</button><button id="clear" type="button">Clear deck</button></div>
-<label class="native" for="files">Or open card photos <input class="native" id="files" type="file" accept="image/png,image/jpeg" multiple></label>
+<label class="native" for="files">Open individual card photos <input class="native" id="files" type="file" accept="image/png,image/jpeg" multiple></label>
+<label class="native" for="sheet-image">Open an upright sheet image <input class="native" id="sheet-image" type="file" accept="image/png,image/jpeg"></label>
 <div id="deck" aria-label="Cards available for recovery"></div><p id="scan-note" class="note" role="status"></p>
 </section>
 <section class="card"><h2>Recovery bench</h2>
@@ -41,6 +42,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <p id="empty">No verified image yet.</p><canvas id="preview" role="img" aria-label="Reconstructed pixel art" hidden></canvas>
 <div class="actions"><button id="save" type="button" disabled>Download exact bitmap (.pbm)</button><button id="png" type="button" disabled>Download PNG</button></div>
 </section></div>
-<p class="note">Each file should show one QR card. Everything stays on this device. Crop any printable sheet to one card per photo before opening. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
+<p class="note">Everything stays on this device. Open the exported sheet PNG or a PNG/JPEG scan of an upright Paper RAID print page. This does not open PDFs directly. For rotated, skewed or cropped pages, crop each QR with its full blank border and open it as an individual card photo. The image digest checks consistency, not who created it. Print or camera reliability has not been tested.</p>
 <details><summary>Bundled software licenses</summary><!-- LICENSE --></details>
 </main><!-- SCRIPT --></body></html>

@@ -24,7 +24,7 @@ cmp "$scratch/cards/specimen.pbm" "$scratch/recovered.pbm"
 python verify_print.py "$scratch/cards"
 ```
 
-The output is a 40 × 28 one-bit original PBM, five PNG cards, and a three-page US-Letter print kit with a one-inch scale marker. Print the PDF at 100% for a physical experiment. The CLI reads one PNG per card. The optional browser bench below also reads local JPEG photos. Crop to one entire code per file. No pages or images are public.
+The output is a 40 × 28 one-bit original PBM, five PNG cards, and a three-page US-Letter print kit with a one-inch scale marker. Print the PDF at 100% for a physical experiment. The CLI reads one PNG per card. The optional browser bench below also reads local JPEG photos of individual cards and has a separate upright sheet reader. No pages or images are public.
 
 Three unit checks passed, including barcode reads of all actual generated PNG files and exact recovery from all ten three-card sets. Poppler rasterized the actual PDF at 150 DPI; ZXing read all five QR codes directly from the three rasterized pages, and all ten three-card sets recovered the same original bytes. Physical printing, damaged cards and real-phone camera reads are not verified.
 
@@ -48,7 +48,7 @@ To repeat the offline browser checks (from the same directory, with Playwright C
 
 ```sh
 python browser_fixture.py "$scratch/cards"
-PLAYWRIGHT_TOOL_DIR=/path/to/tools node check_browser.cjs "$scratch/paper-raid-recovery.html" "$scratch/cards"
+PRA_POPPLER=1 PLAYWRIGHT_TOOL_DIR=/path/to/tools node check_browser.cjs "$scratch/paper-raid-recovery.html" "$scratch/cards"
 python verify_maker.py "$scratch/cards"
 # Requires Poppler:
 python verify_browser_print.py "$scratch/cards"
@@ -59,3 +59,11 @@ At 320 and 1280 CSS pixels, Chromium scanned all five embedded PNG cards and exp
 Maker acceptance: at 320 and 1280 CSS pixels, each Chromium run encoded unrelated fixture art, exported five actual cards and one sheet, recovered the expected PBM from all ten three-card sets, and reimported saved PNGs from disk. Independent ZXing read each individual PNG and all five symbols in each half-scale sheet; the labels matched the Python ReedSolo encoder exactly, and Python recovered all ten combinations per viewport. No physical print or real iPhone test.
 
 Print workflow: the browser uses [pdf-lib 1.17.1](https://github.com/Hopding/pdf-lib/blob/4beebbef7a261ed0be089bb1d63a5b6e28cc488a/LICENSE.md) (MIT, pinned with transitive dependencies and all third-party notices) to write the original QR modules as vector geometry. Select **Download print PDF (US Letter)**, use **Actual size / 100%**, and check the one-inch ruler before cutting out the five cards. Poppler rasterized PDFs downloaded from both Chromium widths at 96 and 150 dpi. An independent check measured the scale mark, scanned all five symbols directly from each full-page raster, and recovered exact artwork from every possible three-card combination. This validates the digital print layout, not a physical printer, real-device camera or iPhone.
+
+## Read a whole print sheet
+
+Use **Open an upright sheet image** for the browser's exported sheet PNG or a PNG/JPEG raster of its one-page US Letter PDF. The reader decodes all five positions of the shipped layouts locally using the existing jsQR version. It scans actual pixels, never a hidden card list. It accepts readable positions and treats missing or unreadable ones as erasures. One photo cannot mix cards from different pictures; it must pass the same parity and digest checks as individual imports.
+
+This mode is for upright Paper RAID layouts with full page edges, not a general multi-code reader or a perspective correction tool. The PDF itself is not an input. If the reader cannot find a card, crop that QR with its entire blank border and use **Open individual card photos**. Physical prints, camera distortion, and Safari on iPhone are not validated. Set `PRA_POPPLER=1` to include full-page PDF raster import at both resolutions in the Chromium check; omit it when Poppler is unavailable.
+
+At 320 and 1280 CSS px, the whole-sheet import decoded the actual exported PNG, a 64%-size JPEG recompression, and Poppler rasters of the exported PDF at 96 and 150 dpi. The recovered PBM matched the expected art byte-for-byte. Masking two card positions preserved exact recovery, masking three prevented export, and a foreign fragment did not partially populate the deck. A landscape rotation prompted the crop fallback. No requests left the browser.

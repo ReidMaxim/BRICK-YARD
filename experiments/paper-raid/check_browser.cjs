@@ -84,8 +84,60 @@ const {chromium}=tool('playwright-core'),portable=process.env.PRA_PORTABLE==='1'
     const bytes=await readDownload(name,`#own-cards button:nth-child(${i})`);
     await fs.writeFile(join(outputDir,name),bytes);
    }
-   await act('#try-own');await verified(5);
+   // The actual PNG download can be imported whole. Blank or missing cards
+   // remain erasures; present cards from another deck fail transactionally.
    const ownExpected=await fs.readFile(join(fixtures,'own-art-expected.pbm'));
+   const sheetInput=page.locator('#sheet-image');
+   async function transformedSheet({blank=[],mixed=false,landscape=false,jpeg=false}){
+    const alt=mixed?(await fs.readFile(join(fixtures,'alternate-1.png'))).toString('base64'):null;
+    return Buffer.from(await page.evaluate(async ({text,alt,blank,landscape,jpeg})=>{
+     const decode=s=>createImageBitmap(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))],{type:'image/png'}));
+     const im=await decode(text), c=document.createElement('canvas');
+     const factor=jpeg ? .64 : 1;
+     c.width=Math.round((landscape?im.height:im.width)*factor);
+     c.height=Math.round((landscape?im.width:im.height)*factor);
+     const ctx=c.getContext('2d');
+     if(landscape){ctx.translate(c.width,0);ctx.rotate(Math.PI/2);}
+     ctx.scale(factor,factor);
+     ctx.drawImage(im,0,0);im.close();
+     ctx.fillStyle='#fff';
+     for(const i of blank)ctx.fillRect(48+i%2*768,90+Math.floor(i/2)*806,720,790);
+     if(alt){const mix=await decode(alt);ctx.drawImage(mix,48,90,720,790);mix.close();}
+     return [...new Uint8Array(await (await new Promise(ok=>c.toBlob(ok,jpeg?'image/jpeg':'image/png',.76))).arrayBuffer())];
+    },{text:sheet.toString('base64'),alt,blank,landscape,jpeg}));
+   }
+   await act('#clear');await sheetInput.setInputFiles(join(outputDir,'sheet.png'));await verified(5);
+   assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+   await act('#clear');
+   await sheetInput.setInputFiles({name:'recompressed.jpg',mimeType:'image/jpeg',buffer:await transformedSheet({jpeg:true})});
+   await verified(5);assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+   for(const [blank,count] of [[[1,2],3],[[0,2,3],2]]){
+    await act('#clear');
+    await sheetInput.setInputFiles({name:'masked.png',mimeType:'image/png',buffer:await transformedSheet({blank})});
+    if(count===3){
+     await verified(3);assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+    }else{
+     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('2 of 5 selected'));
+     assert.ok(await page.locator('#save').isDisabled());
+    }
+   }
+   await act('#clear');
+   await sheetInput.setInputFiles({name:'mixed.png',mimeType:'image/png',buffer:await transformedSheet({mixed:true})});
+   await page.waitForFunction(()=>document.querySelector('#scan-note').textContent.includes('different pictures'));
+   assert.match(await page.locator('#status').textContent(),/0 of 5/);
+   assert.ok(await page.locator('#save').isDisabled());
+   await sheetInput.setInputFiles({name:'rotated.png',mimeType:'image/png',buffer:await transformedSheet({landscape:true})});
+   await page.waitForFunction(()=>document.querySelector('#scan-note').textContent.includes('upright'));
+   if(process.env.PRA_POPPLER==='1'){
+    const {execFileSync}=require('node:child_process');
+    for(const dpi of [96,150]){
+     const prefix=join(outputDir,`sheet-${dpi}`);
+     execFileSync('pdftoppm',['-r',String(dpi),'-png','-singlefile',join(outputDir,'sheet.pdf'),prefix]);
+     await act('#clear');await sheetInput.setInputFiles(prefix+'.png');await verified(5);
+     assert.deepEqual(await readDownload('paper-raid-recovered.pbm','#save'),ownExpected);
+    }
+   }
+   await act('#try-own');await verified(5);
    for(let mask=0;mask<32;mask++){
     if(mask.toString(2).replaceAll('0','').length!==3)continue;
     for(let i=1;i<=5;i++)await page.locator('#card-'+i).setChecked(Boolean(mask&(1<<(i-1))));
@@ -102,7 +154,7 @@ const {chromium}=tool('playwright-core'),portable=process.env.PRA_PORTABLE==='1'
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
-   console.log(`PASS ${width}px: 20 exact three-card PBMs, PNG reimport, threshold invalidation, SHA gate, mixed/duplicate rejection, no requests`);
+   console.log(`PASS ${width}px: 20 exact three-card PBMs, PNG reimport, sheet reimport and erasure checks, threshold invalidation, SHA gate, mixed/duplicate rejection, no requests`);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

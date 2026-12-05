@@ -1,5 +1,5 @@
 import {fitPicture,quantize,makeDeck} from './make.mjs';
-import {scan} from './scan.mjs';
+import {scan,scanSheet} from './scan.mjs';
 import {sameSet,reconstruct,pbm} from './recover.mjs';
 const $=id=>document.getElementById(id);
 let cards=new Map(), selected=new Set(), recovered, revision=0, scanning=false;
@@ -45,18 +45,20 @@ async function render(){
 }
 function busy(flag){
   scanning=flag;
-  for(const id of ['files','sample','clear'])$(id).disabled=flag;
+  for(const id of ['files','sheet-image','sample','clear'])$(id).disabled=flag;
   deck();
 }
-async function add(files,fromSample=false){
+async function add(files,fromSample=false,wholeSheet=false){
   if(!files.length||scanning)return;
   if(files.length>5){$('scan-note').textContent='Choose no more than five images.';return;}
-  busy(true);$('scan-note').textContent=`Reading ${files.length} local image${files.length===1?'':'s'}…`;
+  busy(true);$('scan-note').textContent=wholeSheet?'Reading an upright sheet locally…':`Reading ${files.length} local image${files.length===1?'':'s'}…`;
   try{
     const next=fromSample?new Map():new Map(cards), chosen=fromSample?new Set():new Set(selected);
     let duplicates=0;
-    for(const file of files){
-      const f=await scan(file), first=next.values().next().value, old=next.get(f.index);
+    const found=wholeSheet?await scanSheet(files[0]):[];
+    if(!wholeSheet)for(const file of files)found.push(await scan(file));
+    for(const f of found){
+      const first=next.values().next().value, old=next.get(f.index);
       if(first&&!sameSet(first,f))throw Error('Those cards come from different pictures. Clear the deck to start a different set.');
       if(old){
         if(old.data.some((v,i)=>v!==f.data[i]))throw Error('Conflicting copies of the same card.');
@@ -65,8 +67,10 @@ async function add(files,fromSample=false){
       next.set(f.index,f);chosen.add(f.index);
     }
     cards=next;selected=chosen;
-    $('scan-note').textContent=duplicates?`${duplicates} duplicate${duplicates===1?'':'s'} contained no new fragment.`:
-      `Read ${files.length} QR code${files.length===1?'':'s'} locally.`;
+    $('scan-note').textContent=wholeSheet?
+      `Read ${found.length} of 5 sheet positions locally.`+(duplicates?` ${duplicates} duplicate${duplicates===1?'':'s'}.`:''):
+      duplicates?`${duplicates} duplicate${duplicates===1?'':'s'} contained no new fragment.`:
+      `Read ${found.length} QR code${found.length===1?'':'s'} locally.`;
     await render();
   }catch(e){$('scan-note').textContent=e.message;}
   finally{busy(false);}
@@ -80,6 +84,7 @@ function save(data,name,type){
 $('sample').onclick=()=>add(PAPER_RAID_SAMPLES.map(base64=>
   new Blob([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],{type:'image/png'})),true);
 $('files').onchange=event=>{const files=Array.from(event.target.files);event.target.value='';add(files);};
+$('sheet-image').onchange=event=>{const file=event.target.files[0];event.target.value='';if(file)add([file],false,true);};
 $('clear').onclick=()=>{cards=new Map();selected=new Set();$('scan-note').textContent='';deck();render();};
 $('save').onclick=()=>{if(recovered)save(pbm(recovered),'paper-raid-recovered.pbm','image/x-portable-bitmap');};
 $('png').onclick=()=>{if(recovered)$('preview').toBlob(blob=>save(blob,'paper-raid-recovered.png','image/png'),'image/png');};

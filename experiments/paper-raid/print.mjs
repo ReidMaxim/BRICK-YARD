@@ -30,8 +30,8 @@ export async function printDeck(codes){
   label('PRINT CHECK',339,257,12,true);
   label('1. Select US Letter and Actual size / 100%.',339,232);
   label('2. Measure the line below; it should be 1 inch.',339,212);
-  label('3. Open one photo per card in Paper RAID.',339,192);
-  label('Keep the whole QR code and its blank border.',339,176,9);
+  label('3. Open the upright sheet or individual cards.',339,192);
+  label('Keep every QR code and its blank border.',339,176,9);
   label('This protects against loss, not reading or copying.',339,149,9);
   page.drawRectangle({x:350,y:114,width:72,height:2,color:ink});
   label('1 inch / 25.4 mm',350,99,9);
