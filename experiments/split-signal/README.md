@@ -109,3 +109,16 @@ python checks/verify_midi.py --import "$scratch/cards"
 ```
 
 Each width uses separate offline editor contexts for both saved branch cards and a fresh third reader. The checks reject a malformed file, stage a valid card before changes, refuse a different baseline for lane replacement, and verify the exact reconstructed duet against an independent decoder. This is not a real iPhone or external DAW test.
+
+## Independent synthesizer check
+
+Optional development check, not an app dependency. Generate the CLI demo and the two-editor browser fixtures using the preceding commands. The browser checks save both a winner and a duet MIDI from the fresh third editor. Then render those actual downloads and compare spectra with Python:
+
+```sh
+python checks/verify_render.py "$(command -v fluidsynth)" \
+  /usr/share/sounds/sf2/TimGM6mb.sf2 "$scratch/demo" "$scratch/cards"
+```
+
+Here `"$scratch/demo"` is the fresh output directory from `node cli.mjs --demo "$scratch/demo"`. The verifier uses a temporary directory, renders at 44.1 kHz stereo with reverb and chorus disabled and without MIDI input, and reads the rendered WAVs through Python's standard library. It measures the expected note fundamentals in the stable part of each disputed eighth note and checks for clipping. This is an external software synthesizer check, not a DAW editability, speaker, or listening-panel test.
+
+Verified with [Debian FluidSynth 2.4.4+dfsg-1+deb13u3](https://packages.debian.org/trixie/fluidsynth) (mainly LGPL-2.1-or-later) and Debian TimGM6mb SoundFont 1.3-5 (GPL-2.0-only according to the packaged copyright; asset SHA-256 `c5378b62028c920cb11e4803327983fee2f2cdff5dc89c708e39da417e51c854`). Signed Debian package metadata was used; binaries and soundfont were extracted into a temporary test environment, not bundled. The dropped note's fundamental was 44.6–59.8 dB higher in the independently synthesized duet across the four demo disputes, and 52.8 dB higher for the exchanged-card conflict from each Chromium width. These are measured differences for the fixture, not a universal threshold for all soundfonts. Neither the tool, soundfont, nor rendered audio is committed or distributed.

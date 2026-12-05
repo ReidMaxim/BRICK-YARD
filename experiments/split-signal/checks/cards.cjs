@@ -56,6 +56,10 @@ const {chromium}=tool('playwright-core'),portable=process.env.SPLIT_PORTABLE==='
    assert.match(await p.locator('#grid li').nth(4).textContent(),/E4 \+ G4/);
    const event=p.waitForEvent('download');await p.locator('#save').click();
    await (await event).saveAs(resolve(fixtures,`imported-duet-${width}.mid`));
+   await p.locator('[data-mode="winner"]').click();
+   const winner=p.waitForEvent('download');await p.locator('#save').click();
+   await (await winner).saveAs(resolve(fixtures,`imported-winner-${width}.mid`));
+
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
    console.log(`PASS ${width}px: independent offline editors exchanged cards, exact seed gating and duet export`);
