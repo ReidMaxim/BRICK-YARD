@@ -4,29 +4,32 @@
     {
       "id": "fossil-press",
       "title": "Sound Fossils / Fossil Press",
-      "summary": "Turn recording intervals into a 3D-printable relief and replay the exposed sample.",
+      "summary": "Excavate recording intervals, save the exposed layer as WAV, or cast the remaining layers into a 3D-printable relief.",
       "status": "bench-tested-draft",
-      "verified_on": "2026-12-04",
-      "commit": "90d2ae5caec021c69b34f525af9e41dc2e018cc9",
+      "verified_on": "2026-12-05",
+      "commit": "1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d",
       "inputs": [
         "wav",
         "synthetic-audio"
       ],
       "outputs": [
         "stl",
-        "svg"
+        "svg",
+        "wav"
       ],
       "capabilities": [
         "audio feature extraction",
         "browser-local recording",
         "3d printing",
-        "solid relief"
+        "solid relief",
+        "WAV sample export",
+        "later recording windows"
       ],
       "runtimes": [
         "browser",
         "node"
       ],
-      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md",
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/press/README.md",
       "components": [
         {
           "name": "Meyda",
@@ -47,37 +50,93 @@
           "version": "2.13.0",
           "license": "MIT",
           "role": "Represent the closed relief from its height grid.",
-          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/modeling"
+          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/modeling",
+          "outputs": [
+            "stl",
+            "svg"
+          ]
         },
         {
           "name": "@jscad/stl-serializer",
           "version": "2.1.23",
           "license": "MIT",
           "role": "Write binary STL.",
-          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/io/stl-serializer"
+          "source": "https://github.com/jscad/OpenJSCAD.org/tree/602bb2a3a2c2c7c21315e2801804dd1ec0cbd3f8/packages/io/stl-serializer",
+          "outputs": [
+            "stl",
+            "svg"
+          ]
         }
       ],
       "evidence": [
         {
           "type": "unit",
-          "result": "Checked manifoldness, connectedness and outward faces in the tested meshes.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/relief.test.mjs"
+          "result": "Checked tested meshes for closed manifoldness, connectedness and outward faces.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/press/relief.test.mjs",
+          "environment": "node",
+          "runtime": "node",
+          "outputs": [
+            "stl"
+          ]
         },
         {
           "type": "browser-engine",
-          "result": "Chromium and Linux WebKit handled the test WAV, replay offsets and actual STL downloads at 320/1280 CSS px.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md"
+          "result": "Verified later-window WAV and STL downloads at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/README.md",
+          "environment": "chromium",
+          "runtime": "browser",
+          "outputs": [
+            "wav",
+            "stl"
+          ]
+        },
+        {
+          "type": "browser-engine",
+          "result": "Verified later-window WAV and STL downloads at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/README.md",
+          "environment": "linux-webkit",
+          "runtime": "browser",
+          "outputs": [
+            "wav",
+            "stl"
+          ]
         },
         {
           "type": "independent-tool",
-          "result": "CuraEngine completed all 35 layers of the demo STL with a generic profile.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/90d2ae5caec021c69b34f525af9e41dc2e018cc9/experiments/sound-fossils/press/README.md"
+          "result": "Independent decoder checked 96,000 stereo samples of four browser WAVs per engine within one PCM16 unit.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/checks/verify_windows.py",
+          "environment": "python-wave",
+          "runtime": "browser",
+          "outputs": [
+            "wav"
+          ]
+        },
+        {
+          "type": "independent-tool",
+          "result": "Generic CuraEngine test completed all 35 demo model layers.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/press/README.md",
+          "environment": "curaengine-generic",
+          "runtime": "node",
+          "outputs": [
+            "stl"
+          ]
+        },
+        {
+          "type": "independent-tool",
+          "result": "Local CLI generated an optional SVG during its synthetic test.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/1a9d3e807e9e68d332b9d1aa94c64c0b18eb171d/experiments/sound-fossils/press/README.md",
+          "environment": "node",
+          "runtime": "node",
+          "outputs": [
+            "svg"
+          ]
         }
       ],
       "limitations": [
         "No physical print or real iPhone test.",
         "The CLI only accepts 16-bit PCM WAV; the browser supports its own codec set.",
-        "The SVG preview is a CLI output. Slicer verification is not printer-specific."
+        "The SVG preview is a CLI output. Slicer verification is not printer-specific.",
+        "The isolated WAV is decoded mono/stereo PCM16 and may be resampled by the browser."
       ],
       "output_runtimes": {
         "stl": [
@@ -86,33 +145,39 @@
         ],
         "svg": [
           "node"
+        ],
+        "wav": [
+          "browser"
         ]
       }
     },
     {
       "id": "ghost-margin",
       "title": "Ghost Margin",
-      "summary": "Inspect PNG metadata packet types and rebuild a separate copy with equal decoded scanlines.",
+      "summary": "Inspect PNG metadata packet types, rebuild a separate copy, and compare two files for visible and hidden-only sample differences.",
       "status": "bench-tested-draft",
       "verified_on": "2026-12-04",
-      "commit": "d118d3fcb914d9b69c7d237c9396447a9a0a1826",
+      "commit": "d1b4518738cb7804eb20f452062198e12819ed97",
       "inputs": [
         "png"
       ],
       "outputs": [
         "png",
-        "json-proof"
+        "json-proof",
+        "json-comparison"
       ],
       "capabilities": [
         "image metadata",
         "local digital forensics",
         "pixel equivalence",
-        "sha256"
+        "sha256",
+        "compare hidden-only sample changes",
+        "counts-only report"
       ],
       "runtimes": [
         "browser"
       ],
-      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/README.md",
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/d1b4518738cb7804eb20f452062198e12819ed97/experiments/ghost-margin/README.md",
       "components": [
         {
           "name": "fflate",
@@ -131,19 +196,26 @@
       ],
       "evidence": [
         {
-          "type": "unit",
-          "result": "Verified hashes using Node crypto and decoded scanlines using Node zlib.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/png.test.mjs"
-        },
-        {
           "type": "browser-engine",
-          "result": "Chromium validated uploads, rejection, reset and both downloads at 320/1280 CSS px.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/checks/chromium.cjs"
+          "result": "Verified rebuilt and scrubbed PNG, rebuild proof and counts-only comparison downloads locally at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d1b4518738cb7804eb20f452062198e12819ed97/experiments/ghost-margin/checks/chromium.cjs",
+          "environment": "chromium",
+          "runtime": "browser",
+          "outputs": [
+            "png",
+            "json-proof",
+            "json-comparison"
+          ]
         },
         {
           "type": "independent-tool",
-          "result": "Pillow compared 589 RGBA pixels from actual browser output and confirmed the sample text was absent.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d118d3fcb914d9b69c7d237c9396447a9a0a1826/experiments/ghost-margin/README.md"
+          "result": "Pillow decoded browser downloads and found no default pixel edits and 196 changes only under zero alpha in scrub mode.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/d1b4518738cb7804eb20f452062198e12819ed97/experiments/ghost-margin/checks/verify_alpha.py",
+          "environment": "pillow",
+          "runtime": "browser",
+          "outputs": [
+            "png"
+          ]
         }
       ],
       "limitations": [
@@ -157,21 +229,26 @@
         ],
         "json-proof": [
           "browser"
+        ],
+        "json-comparison": [
+          "browser"
         ]
       }
     },
     {
       "id": "parallax-type",
       "title": "Parallax Type",
-      "summary": "Carve two words into one digital block sculpture with exact perpendicular projections.",
+      "summary": "Carve two words into one perpendicular-projection sculpture; obtain an exact SVG proof or experiment with a connected STL.",
       "status": "bench-tested-draft",
       "verified_on": "2026-12-04",
-      "commit": "4440261a041e1e9a11b524cad2309f7064e53c87",
+      "commit": "e93cc269138fcb159ef75c24d7372c2a81f3b96e",
       "inputs": [
         "ascii-text"
       ],
       "outputs": [
-        "svg"
+        "svg",
+        "connected-voxels-json",
+        "stl"
       ],
       "capabilities": [
         "typography",
@@ -180,9 +257,10 @@
         "pixel art"
       ],
       "runtimes": [
-        "browser"
+        "browser",
+        "python"
       ],
-      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/README.md",
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/e93cc269138fcb159ef75c24d7372c2a81f3b96e/experiments/parallax-type/README.md",
       "components": [
         {
           "name": "OpenType.js",
@@ -197,29 +275,147 @@
           "license": "OFL-1.1",
           "role": "Provide the exact pinned pixel font geometry.",
           "source": "https://github.com/googlefonts/silkscreen/blob/48cdb7d5f6c18e0e14b3c325c942f57afcb370bb/OFL.txt"
+        },
+        {
+          "name": "scikit-image",
+          "version": "0.25.2",
+          "license": "BSD-3-Clause",
+          "role": "Extract an isosurface in the separate mesh CLI; see bundled notices.",
+          "source": "https://github.com/scikit-image/scikit-image/blob/e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae/LICENSE.txt",
+          "outputs": [
+            "stl"
+          ]
+        },
+        {
+          "name": "Trimesh",
+          "version": "4.10.1",
+          "license": "MIT",
+          "role": "Reopen and validate the generated STL in the separate mesh CLI.",
+          "source": "https://github.com/mikedh/trimesh/blob/d7c99856df2dcc6481728cc77577fa9cbd92530f/LICENSE.md",
+          "outputs": [
+            "stl"
+          ]
         }
       ],
       "evidence": [
         {
-          "type": "unit",
-          "result": "Both input masks recovered from each of 80 generated pairs.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/type.test.mjs"
+          "type": "browser-engine",
+          "result": "Downloaded exact SVG and matching connected voxel files at 320/1280 CSS px.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/e93cc269138fcb159ef75c24d7372c2a81f3b96e/experiments/parallax-type/checks/chromium.cjs",
+          "environment": "chromium",
+          "runtime": "browser",
+          "outputs": [
+            "svg",
+            "connected-voxels-json"
+          ]
         },
         {
-          "type": "browser-engine",
-          "result": "Chromium checked 5,296 Canvas cells per viewport against projected masks at 320/1280 CSS px.",
-          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/4440261a041e1e9a11b524cad2309f7064e53c87/experiments/parallax-type/checks/chromium.cjs"
+          "type": "independent-tool",
+          "result": "Reopened the stock specimen mesh and matched all 2,416 orthographic voxel-center checks.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/e93cc269138fcb159ef75c24d7372c2a81f3b96e/experiments/parallax-type/README.md",
+          "environment": "python-mesh",
+          "runtime": "python",
+          "outputs": [
+            "stl"
+          ]
+        },
+        {
+          "type": "independent-tool",
+          "result": "Generic slicer finished 160 model layers; support paths were present on 139 layers.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/e93cc269138fcb159ef75c24d7372c2a81f3b96e/experiments/parallax-type/SLICER-SMOKE.md",
+          "environment": "curaengine-generic",
+          "runtime": "python",
+          "outputs": [
+            "stl"
+          ]
         }
       ],
       "limitations": [
-        "Inputs limited to 1–6 ASCII letters A–Z.",
-        "No physical sculpture, STL output, or real-device Safari test."
+        "Interactive input limited to 1–6 ASCII letters A–Z.",
+        "Sparse bridges change both projections; exact SVG is the unbridged version.",
+        "STL requires the separate Python mesh tool; generic slicing does not certify printability. No physical build or real-device Safari test."
       ],
       "output_runtimes": {
         "svg": [
           "browser"
+        ],
+        "connected-voxels-json": [
+          "browser"
+        ],
+        "stl": [
+          "python"
         ]
       }
+    },
+    {
+      "id": "lost-tape",
+      "title": "Lost Tape",
+      "summary": "Solve a synthetic PCM audio recovery puzzle by testing exact overlaps; export the reconstructed recording.",
+      "status": "bench-tested-draft",
+      "verified_on": "2026-12-05",
+      "commit": "6ae4f445a36ab9486c84b5a3dc236629d3b58d8d",
+      "inputs": [
+        "synthetic-pcm"
+      ],
+      "outputs": [
+        "wav"
+      ],
+      "capabilities": [
+        "audio forensics exercise",
+        "audio recovery",
+        "waveform comparison"
+      ],
+      "runtimes": [
+        "browser"
+      ],
+      "reproduce": "https://github.com/ReidMaxim/BRICK-YARD/blob/6ae4f445a36ab9486c84b5a3dc236629d3b58d8d/experiments/lost-tape/README.md",
+      "components": [
+        {
+          "name": "wavefile",
+          "version": "11.0.0",
+          "license": "MIT",
+          "role": "Serialize recovered 16-bit PCM into WAV.",
+          "source": "https://github.com/rochars/wavefile/tree/038bd4b289e1e5addc8947fe3a8e060c9017b809"
+        },
+        {
+          "name": "esbuild",
+          "version": "0.28.0",
+          "license": "MIT",
+          "role": "Build-only bundling for a single offline page.",
+          "source": "https://github.com/evanw/esbuild/releases/tag/v0.28.0"
+        }
+      ],
+      "limitations": [
+        "One synthetic overlap puzzle only. Not a general file repair tool.",
+        "No real-device Safari or audible-output test."
+      ],
+      "output_runtimes": {
+        "wav": [
+          "browser"
+        ]
+      },
+      "evidence": [
+        {
+          "type": "browser-engine",
+          "result": "Playable from a local file at both widths; near-copy rejected and verified WAV downloaded.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/6ae4f445a36ab9486c84b5a3dc236629d3b58d8d/experiments/lost-tape/checks/chromium.cjs",
+          "environment": "chromium",
+          "runtime": "browser",
+          "outputs": [
+            "wav"
+          ]
+        },
+        {
+          "type": "independent-tool",
+          "result": "Python WAV decoder confirmed all 72,000 samples of each browser download were exact.",
+          "source": "https://github.com/ReidMaxim/BRICK-YARD/blob/6ae4f445a36ab9486c84b5a3dc236629d3b58d8d/experiments/lost-tape/checks/verify.py",
+          "environment": "python-wave",
+          "runtime": "browser",
+          "outputs": [
+            "wav"
+          ]
+        }
+      ]
     }
   ]
 }

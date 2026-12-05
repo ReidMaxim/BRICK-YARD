@@ -10,6 +10,7 @@ SCHEMA = "brickyard.tested-recipes.v1"
 PATH = Path(__file__).resolve().parents[1] / "docs/recipes.json"
 LIMITS = "Only the recorded setup was tested. Recheck licensing and integration for your use."
 EVIDENCE_TYPES = {"unit", "browser-engine", "independent-tool"}
+EVIDENCE_ENV = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def require(ok, message):
@@ -23,7 +24,10 @@ def strings(values):
 
 def pinned_repo_url(value, kind, commit):
     expected = f"https://github.com/ReidMaxim/BRICK-YARD/{kind}/{commit}/"
-    return isinstance(value, str) and value.startswith(expected) and len(value) > len(expected)
+    if not isinstance(value, str) or not value.startswith(expected):
+        return False
+    path = value[len(expected):]
+    return all(part and part not in (".", "..") for part in path.split("/")) and not re.search(r"[?#%\\]", path)
 
 
 def upstream_url(value):
@@ -66,29 +70,46 @@ def validate(document):
             require(isinstance(c, dict) and all(isinstance(c.get(k), str) and c[k].strip() for k in ("name", "version", "role", "license")), f"{rid}: incomplete component")
             require(c["license"] not in ("NOASSERTION", "NONE", "Unknown"), f"{rid}: unverified license")
             require(upstream_url(c.get("source")), f"{rid}: missing upstream source")
+            if "outputs" in c:
+                require(strings(c["outputs"]) and set(c["outputs"]) <= set(row["outputs"]), f"{rid}: bad component output scope")
         evidence = row.get("evidence")
         require(isinstance(evidence, list) and bool(evidence), f"{rid}: no evidence")
         for e in evidence:
             require(isinstance(e, dict) and isinstance(e.get("type"), str) and e["type"] in EVIDENCE_TYPES, f"{rid}: unknown evidence type")
             require(isinstance(e.get("result"), str) and e["result"].strip(), f"{rid}: outcome missing")
             require(pinned_repo_url(e.get("source"), "blob", pin), f"{rid}: evidence must reference that commit")
+            if any(k in e for k in ("environment", "outputs", "runtime")):
+                env = e.get("environment")
+                require(isinstance(env, str) and bool(EVIDENCE_ENV.fullmatch(env)), f"{rid}: bad evidence environment")
+                outputs = e.get("outputs")
+                require(strings(outputs) and set(outputs) <= set(row["outputs"]), f"{rid}: bad evidence output scope")
+                path = e.get("runtime")
+                require(isinstance(path, str) and all(path in mapping[k] for k in outputs), f"{rid}: bad evidence runtime scope")
     return items
 
 
-def query(text="", output=None, runtime=None, licenses=(), catalog=PATH):
+def query(text="", output=None, runtime=None, licenses=(), catalog=PATH, *, verified_in=()):
     rows = validate(json.loads(catalog.read_text(encoding="utf-8")))
     terms = re.findall(r"[a-z0-9]+", text.casefold())
     matches = []
+    environments = {tag.casefold() for tag in verified_in}
     for row in rows:
-        if output and output.casefold() not in row["outputs"]:
-            continue
-        if runtime:
-            compatible = row["output_runtimes"][output.casefold()] if output else row["runtimes"]
-            if runtime.casefold() not in compatible:
-                continue
-        if licenses and not {c["license"] for c in row["components"]} <= set(licenses):
+        eligible = {(kind, path) for kind, paths in row["output_runtimes"].items() for path in paths
+                    if (not output or kind == output.casefold()) and (not runtime or path == runtime.casefold())}
+        if environments:
+            by_path = {}
+            for evidence in row["evidence"]:
+                for kind in evidence.get("outputs", []):
+                    by_path.setdefault((kind, evidence["runtime"]), set()).add(evidence["environment"])
+            eligible = {pair for pair in eligible if environments <= by_path.get(pair, set())}
+        if licenses:
+            allowed = set(licenses)
+            eligible = {(kind, path) for kind, path in eligible
+                        if {c["license"] for c in row["components"] if kind in c.get("outputs", row["outputs"])} <= allowed}
+        if not eligible:
             continue
         index = " ".join([row["id"], row["title"], row["summary"], *row["capabilities"], *row["inputs"], *row["outputs"]]).casefold()
         if all(term in index for term in terms):
-            matches.append(row)
+            matched_paths = [{"output": kind, "runtime": path} for kind, path in sorted(eligible)]
+            matches.append({**row, "matched_paths": matched_paths})
     return {"schema": SCHEMA, "evidence_scope": LIMITS, "matches": sorted(matches, key=lambda row: row["id"])}

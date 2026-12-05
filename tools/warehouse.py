@@ -38,9 +38,11 @@ def main():
     r.add_argument("--output")
     r.add_argument("--runtime")
     r.add_argument("--allow-license",action="append",default=[])
+    r.add_argument("--verified-in",action="append",default=[],
+                   help="Require recorded evidence for a common output/runtime path in this environment; repeat to require all")
     a=p.parse_args()
     if a.command=="recipes":
-        try: out=recipes.query(a.query,a.output,a.runtime,a.allow_license)
+        try: out=recipes.query(a.query,a.output,a.runtime,a.allow_license,verified_in=a.verified_in)
         except (ValueError,OSError) as e: p.error(str(e))
         print(json.dumps(out,ensure_ascii=False,indent=2))
         return
