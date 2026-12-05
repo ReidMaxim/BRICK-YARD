@@ -1,0 +1,237 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split Signal · BRICK//YARD</title>
+<style>
+:root{color-scheme:dark;color:#e9f0eb;background:#121d24;--edge:#445b66;--muted:#bbcfd0;--mint:#94e5c9;--heat:#ffc58c;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:930px;padding:clamp(16px,4vw,40px);margin:auto}
+h1{font:700 clamp(3.2rem,10vw,6.5rem)/.95 Georgia,serif;letter-spacing:-.05em;margin:.13em 0}
+.strap,output{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.1em;color:var(--mint)}
+p{margin:.5rem 0 1rem}p.lead,p.note{color:var(--muted);max-width:59ch}.note{font-size:.93rem}
+.modes,.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+button,select{min-height:44px;padding:.42rem .7rem;border:1px solid #5f7b85;border-radius:5px;color:#edf5f4;background:#223742;font:inherit;cursor:pointer}
+button.primary{background:var(--heat);color:#321c13;border-color:var(--heat);font-weight:750}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+:focus-visible{outline:3px solid var(--heat);outline-offset:2px}
+ol{list-style:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:0;gap:.4rem;margin:.8rem 0 1rem}
+li{min-height:72px;background:#1b2d38;border:1px solid var(--edge);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:14px/1.4 ui-monospace,monospace}
+li small{color:var(--muted);font-size:.75rem}li.disputed{border:1px dashed var(--heat);color:var(--heat);background:#392e2c}li.now{outline:2px solid var(--mint);outline-offset:1px}
+#mode-label{min-height:24px}
+#editor{border:1px solid var(--edge);border-radius:8px;margin:1rem 0;padding:.8rem;min-width:0}
+#cards{margin-top:.8rem}#cards summary{cursor:pointer;color:var(--mint)}
+#editor label{display:grid;gap:.2rem;font-size:.86rem}#editor p{margin:.2rem 0 .6rem}
+#editor output{display:block;min-height:1rem;margin:.6rem 0 .2rem;letter-spacing:0}
+#editor .actions+.actions{margin-top:.6rem}[hidden]{display:none!important}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:570px){ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head><body><main>
+<p class="strap">BRICK//YARD / OFFLINE MUSIC EXPERIMENT</p><h1>Split Signal</h1>
+<p class="lead">Two collaborators edit a melody apart. When their changes disagree, hear the usual merge, or let both notes survive as a duet.</p>
+<fieldset id="editor" hidden disabled>
+<legend>Make two edits</legend>
+<p class="note">Choose the same step on both sides and give it different notes. Then listen to the disagreement.</p>
+<div class="actions">
+<label>Side<select id="side"><option value="left">Left</option><option value="right">Right</option></select></label>
+<label>Step<select id="step"></select></label>
+<label>Pitch<select id="pitch"></select></label>
+</div>
+<div class="actions"><button type="button" id="apply">Set note</button><button type="button" id="clear-step">Undo this edit</button>
+<button type="button" id="clear-all">Clear both edits</button><button type="button" id="reset">Load example</button></div>
+<div class="actions"><label>Load a local MIDI melody<input id="midi-input" type="file" accept=".mid,.midi,audio/midi"></label>
+<button id="midi-use" type="button" disabled>Start both edits from this melody</button></div>
+<p class="note">Use one melody on the eighth-note grid, up to 16 steps. Keeps pitches, rests, and rounded tempo, not note lengths or instrument settings. Starting a melody replaces the current score and edits.</p>
+<output id="midi-status" aria-live="polite"></output>
+<details id="cards">
+<summary>Exchange a branch card</summary>
+<p class="note">Save just the selected side as a small JSON file. It includes the starting melody and that side’s edits. Send it yourself; no account or server. Loading a card does not change the score until you apply it.</p>
+<div class="actions"><button id="card-save" type="button">Save selected side</button>
+<label>Open branch card<input id="card-input" type="file" accept=".json,application/json"></label></div>
+<div class="actions"><button id="card-apply" type="button" disabled>Replace selected side</button>
+<button id="card-adopt" type="button" disabled>Start over with this card</button></div>
+<output id="card-status" aria-live="polite"></output>
+</details>
+<output id="edit-status" aria-live="polite">Starting the offline editor…</output>
+</fieldset>
+<div class="modes" aria-label="Listening mode">
+<button type="button" data-mode="base">Original</button>
+<button type="button" data-mode="left">Left edit</button>
+<button type="button" data-mode="right">Right edit</button>
+<button type="button" data-mode="winner">One note wins</button>
+<button type="button" data-mode="duet">Both notes survive</button>
+</div>
+<p id="mode-label" role="status"></p>
+<ol id="grid" aria-label="16-note timeline"></ol>
+<div class="actions"><button id="play" type="button" class="primary">Play score</button><button id="stop" type="button">Stop</button><button id="save" type="button">Download this MIDI</button></div>
+<p class="note">Dashed cells are disagreements. The offline builder reads Automerge’s actual conflict values; the duet is a listening choice, not a change to the underlying merge. Open each arrangement in a MIDI-capable music app to change instruments and continue editing.</p>
+<p class="note">No account, network connection, imported audio, or live collaboration. This page plays a prebuilt experiment or a local CLI-generated score.</p>
+<!-- LICENSES --></main><!-- SCORE -->
+<script>
+const el=id=>document.getElementById(id);
+let {score,states,midi}=DATA;
+const modes={base:'Original phrase.',left:'First offline edit.',right:'Second offline edit.',
+ winner:'Conventional merge: one value is read at each step.',duet:'Duet: play both pitches where the offline edits disagree.'};
+const note=pitch=>pitch?['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][pitch%12]+(Math.floor(pitch/12)-1):'rest';
+let selected='duet', context,generation=0,voices=[],frame=0;
+function stop(){
+  generation++;
+  if(frame)cancelAnimationFrame(frame);frame=0;
+  for(const osc of voices){try{osc.stop();}catch{}}
+  voices=[];
+  el('grid').querySelectorAll('.now').forEach(e=>e.classList.remove('now'));
+}
+function draw(){
+  const rows=selected==='winner'||selected==='duet'?score.union:score[selected];
+  el('grid').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li'),n=document.createElement('small'),label=document.createElement('span');
+    n.textContent=(row.slot+1).toString().padStart(2,'0');
+    label.textContent=(selected==='duet'?row.choices:[row.pitch]).map(note).join(' + ');
+    if(row.disputed){li.className='disputed';li.setAttribute('aria-label',`Step ${row.slot+1}: disagreement, ${label.textContent}`);}
+    li.append(n,label);return li;
+  }));
+  el('mode-label').textContent=modes[selected]+(selected==='duet'||selected==='winner'?` ${score.conflicts.length} disputed steps.`:'');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===selected)));
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{stop();selected=b.dataset.mode;draw();};
+el('play').onclick=async()=>{
+  stop();const ticket=generation;
+  try{
+    context??=new AudioContext();
+    await context.resume();
+    if(ticket!==generation)return;
+    const start=context.currentTime+.06, step=30/score.bpm;
+    for(const e of states[selected]){
+      const t=start+e.slot*step, end=t+step*.8125;
+      const voice=context.createOscillator(),env=context.createGain();
+      voice.type=e.channel===1?'triangle':'sine';voice.frequency.value=440*2**((e.pitch-69)/12);
+      env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(e.disputed ? .11 : .15,t+.018);
+      env.gain.exponentialRampToValueAtTime(.0001,end);
+      voice.connect(env).connect(context.destination);voice.start(t);voice.stop(end+.005);
+      voice.onended=()=>{voice.disconnect();env.disconnect();};voices.push(voice);
+    }
+    const tick=()=>{
+      const i=Math.floor((context.currentTime-start)/step);
+      [...el('grid').children].forEach((node,n)=>node.classList.toggle('now',i===n));
+      frame=i<score.steps?requestAnimationFrame(tick):0;
+    };
+    frame=requestAnimationFrame(tick);
+  }catch{el('mode-label').textContent='This browser could not start local audio.';}
+};
+el('stop').onclick=stop;
+el('save').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([typeof midi[selected]==='string'?Uint8Array.from(atob(midi[selected]),c=>c.charCodeAt(0)):midi[selected]],{type:'audio/midi'}));
+  const a=document.createElement('a');a.href=url;a.download=`split-signal-${selected}.mid`;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+draw();
+window.addEventListener('split-error',()=>{
+  el('edit-status').textContent='Could not start local editing. The sample playback still works.';
+},{once:true});
+window.addEventListener('split-ready',({detail:{arrangement,example,importMidi,MIDI_LIMIT,writeCard,readCard,sameSeed,CARD_LIMIT}})=>{
+  let edits=structuredClone(example),seed,pending,importRevision=0;
+  let pendingCard,cardRevision=0;
+  const currentSeed=()=>({notes:score.base.map(row=>row.pitch),bpm:score.bpm});
+  function refreshCard(){
+    const matching=pendingCard&&sameSeed(pendingCard.seed,currentSeed());
+    el('card-apply').disabled=!matching;el('card-adopt').disabled=!pendingCard;
+    if(pendingCard) el('card-status').textContent=matching
+      ? `Same starting melody. Apply this card to replace the ${el('side').value} side only.`
+      : 'Different starting melody. Start over with the card to replace the melody and both sides.';
+  }
+  function discardCard(){
+    cardRevision++;pendingCard=undefined;refreshCard();
+  }
+  function prepare(select,options){
+    select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+  }
+  function refresh(){
+    const step=Number(el('step').value), side=el('side').value;
+    const entry=edits[side][step];refreshCard();
+    el('pitch').value=String(entry??score.base[step].pitch);
+    el('clear-step').disabled=entry===undefined;
+    el('edit-status').textContent=entry===undefined?'This step is unchanged on the selected side.':
+      `Step ${step+1}, ${side} edit: ${note(entry)}.`;
+  }
+  function apply(next,mode='duet',nextSeed=seed){
+    // Keep the previous audible model if an unexpected browser/runtime failure occurs.
+    try{
+      const updated=arrangement(next,nextSeed);
+      stop();seed=nextSeed;edits=next;score=updated.score;states=updated.states;midi=updated.files;
+      selected=mode;draw();refresh();return true;
+    }catch{el('edit-status').textContent='Could not apply the edit; the previous score is unchanged.';}
+  }
+  prepare(el('step'),Array.from({length:score.steps},(_,i)=>[i,i+1]));
+  prepare(el('pitch'),[[0,'Rest'],...Array.from({length:36},(_,i)=>[i+48,note(i+48)])]);
+  el('step').onchange=el('side').onchange=refresh;
+  el('apply').onclick=()=>{
+    const next=structuredClone(edits);
+    next[el('side').value][el('step').value]=Number(el('pitch').value);
+    apply(next);
+  };
+  el('clear-step').onclick=()=>{
+    const next=structuredClone(edits);delete next[el('side').value][el('step').value];apply(next);
+  };
+  el('clear-all').onclick=()=>apply({left:{},right:{}});
+  function discardImport(){
+    importRevision++;pending=undefined;el('midi-use').disabled=true;
+  }
+  el('reset').onclick=()=>{
+    if(apply(structuredClone(example),'duet',{})){
+      discardImport();discardCard();el('midi-status').textContent=el('card-status').textContent='';
+    }
+  };
+  el('midi-input').onchange=async()=>{
+    const file=el('midi-input').files[0];el('midi-input').value='';
+    if(!file)return;
+    discardImport();const rev=importRevision;
+    el('midi-status').textContent='Reading the MIDI clip locally…';
+    try{
+      if(file.size>MIDI_LIMIT)throw Error('Choose a MIDI file up to 8 KB.');
+      const result=importMidi(new Uint8Array(await file.arrayBuffer()));
+      if(rev!==importRevision)return;
+      pending=result;el('midi-use').disabled=false;
+      el('midi-status').textContent=`Ready: ${result.amount} notes at ${result.bpm} BPM. Nothing replaced yet.`;
+    }catch(e){if(rev===importRevision)el('midi-status').textContent=e.message;}
+  };
+  el('midi-use').onclick=()=>{
+    if(!pending)return;
+    const use=pending;
+    if(apply({left:{},right:{}},'base',use)){
+      discardImport();el('midi-status').textContent=`New starting melody: ${use.amount} notes at ${use.bpm} BPM. Edit either side.`;
+    }
+  };
+  el('card-save').onclick=()=>{
+    const side=el('side').value,json=writeCard(currentSeed(),edits[side]);
+    const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=`split-signal-${side}.split.json`;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  el('card-input').onchange=async()=>{
+    const file=el('card-input').files[0];el('card-input').value='';
+    if(!file)return;
+    discardCard();const rev=cardRevision;
+    el('card-status').textContent='Reading branch card locally…';
+    try{
+      if(file.size>CARD_LIMIT)throw Error('Choose a branch card up to 2 KB.');
+      const decoded=readCard(await file.text());
+      if(rev!==cardRevision)return;
+      pendingCard=decoded;refreshCard();
+    }catch(e){if(rev===cardRevision)el('card-status').textContent=e.message;}
+  };
+  el('card-apply').onclick=()=>{
+    if(!pendingCard||!sameSeed(pendingCard.seed,currentSeed()))return;
+    const side=el('side').value,next=structuredClone(edits);
+    next[side]=pendingCard.edits;
+    if(apply(next)){
+      discardCard();el('card-status').textContent=`Replaced the ${side} side. The other side is unchanged.`;
+    }
+  };
+  el('card-adopt').onclick=()=>{
+    if(!pendingCard)return;
+    const side=el('side').value,next={left:{},right:{}};
+    next[side]=pendingCard.edits;
+    if(apply(next,'duet',pendingCard.seed)){
+      discardCard();discardImport();el('midi-status').textContent='';
+      el('card-status').textContent=`Started a fresh comparison. The imported edit is on the ${side} side.`;
+    }
+  };
+  el('editor').disabled=false;refresh();
+},{once:true});
+</script><!-- ENGINE --></body></html>
