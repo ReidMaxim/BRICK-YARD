@@ -1,0 +1,1 @@
+{"name":"brick-yard-fossil-press","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@jscad/modeling":"2.13.0","@jscad/stl-serializer":"2.1.23"},"devDependencies":{"esbuild":"0.28.0"}}

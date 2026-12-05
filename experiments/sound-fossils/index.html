@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound Fossils | BRICK-YARD</title>
+<style>
+:root{color-scheme:dark;background:#1d1511;color:#f6e8d1;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{width:min(100%,820px);margin:auto;padding:clamp(14px,4vw,35px)}
+.eyebrow{color:#eaa963;font:700 .82rem/1.4 ui-monospace,monospace;letter-spacing:.13em}
+h1{font:700 clamp(2.7rem,10vw,6rem)/1 Georgia,serif;letter-spacing:-.05em;margin:.2em 0}
+p{margin:.5em 0 1em}figure{margin:1rem 0}
+svg{width:100%;display:block;min-height:110px;border:1px solid #9e7152;border-radius:10px;background:#2d211b}
+figcaption,.note{color:#ead0ad;font-size:.94rem;margin-top:.4rem}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem}
+button,input::file-selector-button{font:inherit;border:1px solid #b88a63;background:#382921;color:#fff2d9;border-radius:6px;min-height:44px;padding:.4rem .75rem;cursor:pointer}
+button.primary{background:#ffc579;color:#2f1b0c;font-weight:bold}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #f7d698;outline-offset:3px}
+#sample-status{min-height:1.5em;color:#ffe2ad}
+fieldset{min-width:0;border:1px solid #745741;border-radius:10px;margin:1rem 0;padding:.65rem}
+input[type=file]{display:block;width:100%;min-width:0;margin:.3rem 0}
+#window-tools[hidden]{display:none}
+#window-info{margin:.35rem 0}
+</style></head><body><main>
+<header><p class="eyebrow">BRICK-YARD EXPERIMENT / ACOUSTIC ARCHAEOLOGY</p>
+<h1>Sound Fossils</h1><p>Sound is sediment. Dig through a recording from the newest layer to the oldest, then hear the exact moment that formed it.</p></header>
+<figure><svg id="strata" viewBox="0 0 600 84" role="img" aria-label="Sound layers in a cross section"></svg>
+<figcaption>Gently curved bands mark each second. Louder sounds leave thicker deposits; brighter sounds change their color.</figcaption></figure>
+<section id="window-tools" aria-label="Recording windows" hidden>
+<p id="window-info" class="note"></p>
+<div class="actions"><button id="older-window" type="button">Earlier 8 seconds</button>
+<button id="newer-window" type="button">Later 8 seconds</button></div></section>
+<p id="layer" aria-live="polite"></p>
+<div class="actions"><button id="dig" class="primary" type="button">Excavate one layer</button><button id="listen" type="button">Hear exposed layer</button>
+<button id="restore" type="button">Put a layer back</button>
+<button id="save-layer" type="button">Save exposed layer · WAV</button></div>
+<p id="sample-status" role="status"></p>
+<fieldset><legend>Choose a specimen</legend><button id="demo" type="button">Reset to synthetic demo</button>
+<label for="audio-file">Or use your own audio file</label><input id="audio-file" type="file" accept="audio/*">
+<p class="note">Up to 5 MB. Longer recordings are split into 8-second windows. Files stay in this browser. WAV exports contain just the exposed layer (mono or stereo; no original metadata).</p></fieldset>
+</main><script data-fossil-bundle></script></body></html>
