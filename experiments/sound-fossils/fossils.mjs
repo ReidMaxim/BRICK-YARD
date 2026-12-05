@@ -8,9 +8,11 @@ const DEPTH = 80;
 const xs = Array.from({length: 33}, (_, index) => index * WIDTH / 32);
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 
-export function analyze(samples, rate) {
+export function analyze(samples, rate, frameOffset=0) {
   if (!(samples instanceof Float32Array) || !Number.isInteger(rate) || rate < 8000 || rate > 192000 || !samples.length)
     throw new TypeError('Expected PCM audio at 8–192 kHz.');
+  if(!Number.isSafeInteger(frameOffset)||frameOffset<0)
+    throw new TypeError('Expected a nonnegative frame offset.');
   const endLimit = Math.min(samples.length, rate * LIMIT_SECONDS);
   const layers = [];
   Meyda.bufferSize = FRAME;
@@ -34,7 +36,7 @@ export function analyze(samples, rate) {
         energy+=weight; weighted+=weight*spectralCentroid;
       }
     }
-    layers.push({start:a/rate,end:b/rate,rms:Math.sqrt(squared/(b-a)),
+    layers.push({start:(frameOffset+a)/rate,end:(frameOffset+b)/rate,rms:Math.sqrt(squared/(b-a)),
                  brightness:energy===0?0:weighted/energy*rate/FRAME});
   }
   return layers;
@@ -68,4 +70,29 @@ export function demo(rate) {
     samples[i]=pulse*((.12+.05*(k%4))*Math.sin(2*Math.PI*tones[k]*at)+.08*breath*(k%2));
   }
   return samples;
+}
+
+// An isolated decoded layer, interleaved little-endian PCM16. No source tags
+// are copied. Conversion rounds to nearest and saturates rather than wrapping.
+export function layerWave(channels, rate, start, end) {
+  if(!Array.isArray(channels)||channels.length<1||channels.length>2||
+     channels.some(c=>!(c instanceof Float32Array)||c.length!==channels[0].length)||
+     !Number.isInteger(rate)||rate<8000||rate>192000||
+     !Number.isSafeInteger(start)||!Number.isSafeInteger(end)||
+     start<0||end<=start||end>channels[0].length||end-start>rate)
+    throw new TypeError('Expected a mono or stereo PCM interval up to one second.');
+  const bytes=(end-start)*channels.length*2, out=new Uint8Array(44+bytes);
+  const view=new DataView(out.buffer), label=(at,word)=>out.set(new TextEncoder().encode(word),at);
+  const u16=(at,n)=>view.setUint16(at,n,true),u32=(at,n)=>view.setUint32(at,n,true);
+  label(0,'RIFF');u32(4,36+bytes);label(8,'WAVE');label(12,'fmt ');u32(16,16);
+  u16(20,1);u16(22,channels.length);u32(24,rate);u32(28,rate*channels.length*2);
+  u16(32,channels.length*2);u16(34,16);label(36,'data');u32(40,bytes);
+  let offset=44;
+  for(let i=start;i<end;i++)for(const c of channels){
+    if(!Number.isFinite(c[i]))throw new TypeError('Layer contains invalid audio samples.');
+    const sample=clamp(c[i],-1,1);
+    view.setInt16(offset,Math.round(sample*(sample<0?32768:32767)),true);
+    offset+=2;
+  }
+  return out;
 }

@@ -17,16 +17,23 @@ button:disabled{opacity:.55;cursor:default}
 #sample-status{min-height:1.5em;color:#ffe2ad}
 fieldset{min-width:0;border:1px solid #745741;border-radius:10px;margin:1rem 0;padding:.65rem}
 input[type=file]{display:block;width:100%;min-width:0;margin:.3rem 0}
+#window-tools[hidden]{display:none}
+#window-info{margin:.35rem 0}
 </style></head><body><main>
 <header><p class="eyebrow">BRICK-YARD EXPERIMENT / ACOUSTIC ARCHAEOLOGY</p>
 <h1>Sound Fossils</h1><p>Sound is sediment. Dig through a recording from the newest layer to the oldest, then hear the exact moment that formed it.</p></header>
 <figure><svg id="strata" viewBox="0 0 600 84" role="img" aria-label="Sound layers in a cross section"></svg>
 <figcaption>Gently curved bands mark each second. Louder sounds leave thicker deposits; brighter sounds change their color.</figcaption></figure>
+<section id="window-tools" aria-label="Recording windows" hidden>
+<p id="window-info" class="note"></p>
+<div class="actions"><button id="older-window" type="button">Earlier 8 seconds</button>
+<button id="newer-window" type="button">Later 8 seconds</button></div></section>
 <p id="layer" aria-live="polite"></p>
 <div class="actions"><button id="dig" class="primary" type="button">Excavate one layer</button><button id="listen" type="button">Hear exposed layer</button>
-<button id="restore" type="button">Put a layer back</button></div>
+<button id="restore" type="button">Put a layer back</button>
+<button id="save-layer" type="button">Save exposed layer · WAV</button></div>
 <p id="sample-status" role="status"></p>
 <fieldset><legend>Choose a specimen</legend><button id="demo" type="button">Reset to synthetic demo</button>
 <label for="audio-file">Or use your own audio file</label><input id="audio-file" type="file" accept="audio/*">
-<p class="note">Up to 5 MB. The first eight seconds become layers. The file stays in this browser.</p></fieldset>
+<p class="note">Up to 5 MB. Longer recordings are split into 8-second windows. Files stay in this browser. WAV exports contain just the exposed layer (mono or stereo; no original metadata).</p></fieldset>
 </main><script data-fossil-bundle></script></body></html>
