@@ -1,6 +1,7 @@
 """Write a synthetic stereo recording, or verify the browser's actual downloads."""
 import array
 import sys
+import struct
 import wave
 from pathlib import Path
 
@@ -39,6 +40,16 @@ def verify():
                 got = pcm(wav.readframes(frames))
             ref = expected[2 * start : 2 * (start + frames)]
             assert len(got) == len(ref) and max(abs(x - y) for x, y in zip(got, ref)) <= 1
+    casts = [folder / f"{width}-tail.stl" for width in (320, 1280)]
+    if any(path.exists() for path in casts):
+        a, b = (path.read_bytes() for path in casts)
+        assert a[80:] == b[80:]
+        n, = struct.unpack_from("<I", a, 80)
+        assert n > 0 and len(a) == 84 + n * 50
+        vertices = [struct.unpack_from("<fff", a, 96 + i * 50 + 12 * j) for i in range(n) for j in range(3)]
+        spans = [max(v[k] for v in vertices) - min(v[k] for v in vertices) for k in range(2)]
+        assert abs(spans[0] - 96) < 0.001 and abs(spans[1] - 6) < 0.001
+        print(f"Late-window Press casts match across widths: {n} triangles, 96 x 6 mm footprint.")
     print("Python verified 96,000 stereo samples across 4 browser downloads (error <= 1 PCM16 unit), plus 2 mono clips.")
 
 fixture() if len(sys.argv) == 3 and sys.argv[2] == "--fixture" else verify()

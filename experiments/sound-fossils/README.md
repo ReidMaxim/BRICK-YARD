@@ -36,7 +36,9 @@ PLAYWRIGHT_TOOL_DIR="$scratch" node checks/windows.cjs sound-fossils-offline.htm
 python3 checks/verify_windows.py "$scratch"
 ```
 
-The Press and the already staged Gallery draft are unchanged by this experiment.
+For Linux WebKit (not iOS), install Playwright WebKit instead of Chromium, set `FOSSIL_ENGINE=webkit` and run the same command. You may also point the harness at `sound-fossils-press-offline.html` after building the Press. On WebKit 26.0, both widths passed on the combined bundle: the final half-second downloadable WAV matched the original within one PCM16 unit, and the paired one-band STL casts matched at 96 × 6 mm. The original Press regression still checks the eight-, six-, and two-band specimens independently. No real-device Safari or physical test.
+
+The Press geometry code and the already staged Gallery draft are unchanged.
 
 ## Physical companion: Fossil Press
 
