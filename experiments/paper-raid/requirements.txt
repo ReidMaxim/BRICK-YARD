@@ -1,0 +1,4 @@
+Pillow==12.1.1
+reedsolo==1.7.0
+segno==1.6.6
+zxing-cpp==3.0.0
